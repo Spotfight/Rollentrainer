@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c141c">
+  <title>Rollentrainer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Gezeichnete Landschaft im Hintergrund -->
+  <canvas id="hintergrund" aria-hidden="true"></canvas>
+
+  <!-- ===================== STARTSEITE ===================== -->
+  <section id="seite-start" class="seite">
+    <header class="kopf">
+      <h1>Rollentrainer</h1>
+      <div class="status-pillen" data-status-pillen></div>
+    </header>
+
+    <div class="start-raster">
+      <div class="panel naechste">
+        <div class="klein">Nächste Einheit</div>
+        <div class="naechste-name">Freie Fahrt</div>
+        <p class="neben">Der Trainingsplan kommt in Etappe 3. Bis dahin: frei fahren mit einstellbarer Leistung.</p>
+        <button class="knopf knopf-gross knopf-akzent" data-aktion="freie-fahrt">Start</button>
+      </div>
+
+      <div class="start-knoepfe">
+        <button class="knopf kachel-knopf" data-aktion="freie-fahrt">Freie Fahrt</button>
+        <button class="knopf kachel-knopf" disabled>Seerunde<small>Etappe 6</small></button>
+        <button class="knopf kachel-knopf" disabled>Rampentest<small>Etappe 2</small></button>
+        <button class="knopf kachel-knopf" disabled>Verlauf<small>Etappe 4</small></button>
+        <button class="knopf kachel-knopf" data-aktion="profil">Profil &amp; Geräte</button>
+        <button class="knopf kachel-knopf" data-aktion="vollbild">Vollbild</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PROFIL & GERÄTE ===================== -->
+  <section id="seite-profil" class="seite" hidden>
+    <header class="kopf">
+      <button class="knopf" data-aktion="zurueck">‹ Zurück</button>
+      <h1>Profil &amp; Geräte</h1>
+      <span></span>
+    </header>
+
+    <div class="profil-raster">
+      <div class="panel">
+        <h2>Geräte</h2>
+        <div class="geraet-zeile">
+          <div>
+            <div class="geraet-name">Kickr Core</div>
+            <div class="neben" data-geraet-text="trainer">getrennt</div>
+          </div>
+          <div class="zeile-knoepfe">
+            <button class="knopf" data-verbinde="trainer">Verbinden</button>
+            <button class="knopf" data-trenne="trainer">Trennen</button>
+          </div>
+        </div>
+        <div class="geraet-zeile">
+          <div>
+            <div class="geraet-name">Polar H10</div>
+            <div class="neben" data-geraet-text="puls">getrennt</div>
+          </div>
+          <div class="zeile-knoepfe">
+            <button class="knopf" data-verbinde="puls">Verbinden</button>
+            <button class="knopf" data-trenne="puls">Trennen</button>
+          </div>
+        </div>
+        <p class="neben hinweis" id="bt-hinweis" hidden>
+          Dieser Browser kann kein Bluetooth. Bitte Chrome auf Android oder am PC verwenden.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h2>Demo-Modus</h2>
+        <label class="schalter">
+          <input type="checkbox" id="demo-trainer">
+          <span>Simulierter Kickr</span>
+        </label>
+        <label class="schalter">
+          <input type="checkbox" id="demo-puls">
+          <span>Simulierter Pulsgurt</span>
+        </label>
+        <p class="neben">Zum Testen ohne Trainer. Die Simulation reagiert auf Zielleistung und Steigung wie der echte Kickr.</p>
+        <h2 class="abstand-oben">Profil</h2>
+        <p class="neben">FTP <b data-wert="ftp"></b> W · Grundlage <b data-wert="grundlage"></b> bpm.
+          Bearbeiten kommt in Etappe 2.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FAHRT ===================== -->
+  <section id="seite-fahrt" class="seite fahrt" hidden>
+    <header class="fahrt-kopf">
+      <div class="status-pillen" data-status-pillen></div>
+      <div class="fahrt-titel">
+        <span id="fahrt-name">Freie Fahrt</span>
+        <button class="knopf knopf-klein" data-aktion="vollbild" title="Vollbild">⛶</button>
+        <button class="knopf knopf-klein knopf-stopp" id="knopf-stopp">Stopp</button>
+      </div>
+    </header>
+
+    <div class="fahrt-mitte">
+      <!-- Links: Puls -->
+      <div class="panel puls-panel">
+        <div class="klein">Herzfrequenz</div>
+        <div class="puls-zahl"><span id="puls-wert">--</span><small>bpm</small></div>
+        <div class="zonen-leiste" id="zonen-leiste">
+          <div>Z1</div><div>Z2</div><div>Z3</div><div>Z4</div><div>Z5</div>
+        </div>
+        <div class="neben" id="zielbereich-text">&nbsp;</div>
+        <div class="warnung" id="puls-warnung" hidden>Kein Pulssignal</div>
+      </div>
+
+      <!-- Rechts: Modus + Pulsverlauf -->
+      <div class="rechts-spalte">
+        <div class="panel modus-panel">
+          <div class="modus-kopf">
+            <div class="klein" id="modus-titel">Freie Fahrt</div>
+            <div class="umschalter">
+              <button class="knopf knopf-klein aktiv" data-modus="erg">ERG</button>
+              <button class="knopf knopf-klein" data-modus="sim">Steigung</button>
+            </div>
+          </div>
+          <div class="modus-wert-zeile">
+            <button class="knopf knopf-rund" id="minus">−</button>
+            <div class="modus-wert"><span id="modus-wert">120</span><small id="modus-einheit">W</small></div>
+            <button class="knopf knopf-rund" id="plus">+</button>
+          </div>
+          <div class="neben" id="modus-info">Zielleistung</div>
+        </div>
+        <div class="panel verlauf-panel">
+          <div class="klein">Puls · letzte 10 Min</div>
+          <canvas id="puls-verlauf"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="fahrt-unten">
+      <div class="kacheln">
+        <div class="panel kachel"><div class="klein">Leistung</div><div class="kachel-wert"><span id="w-leistung">--</span><small>W</small></div></div>
+        <div class="panel kachel"><div class="klein">Trittfrequenz</div><div class="kachel-wert"><span id="w-kadenz">--</span><small>U/min</small></div></div>
+        <div class="panel kachel"><div class="klein">Zeit</div><div class="kachel-wert"><span id="w-zeit">0:00</span><small id="w-zielzeit">/ 45:00</small></div></div>
+        <div class="panel kachel"><div class="klein">Strecke</div><div class="kachel-wert"><span id="w-strecke">0,00</span><small>km</small></div></div>
+      </div>
+      <div class="fortschritt"><div id="fortschritt-balken"></div></div>
+    </div>
+
+    <!-- Vor dem Start -->
+    <div class="ueberlagerung" id="start-overlay">
+      <div class="panel dialog">
+        <h2>Bereit?</h2>
+        <p class="neben">Verbinde oben links die Geräte (antippen) oder schalte unter Profil &amp; Geräte den Demo-Modus ein.</p>
+        <div class="dialog-knoepfe">
+          <button class="knopf" data-aktion="zurueck">Abbrechen</button>
+          <button class="knopf knopf-gross knopf-akzent" id="knopf-start">Start</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stopp bestätigen -->
+    <div class="ueberlagerung" id="stopp-overlay" hidden>
+      <div class="panel dialog">
+        <h2>Fahrt beenden?</h2>
+        <div class="dialog-knoepfe">
+          <button class="knopf" id="knopf-weiter">Weiterfahren</button>
+          <button class="knopf knopf-gross knopf-stopp" id="knopf-beenden">Beenden</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kurze Zusammenfassung (ausführlich in Etappe 4) -->
+    <div class="ueberlagerung" id="ende-overlay" hidden>
+      <div class="panel dialog">
+        <h2>Fahrt beendet</h2>
+        <div class="ende-werte" id="ende-werte"></div>
+        <div class="dialog-knoepfe">
+          <button class="knopf knopf-gross knopf-akzent" data-aktion="zurueck">Zur Startseite</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Meldungen (Fehler, Hinweise) -->
+  <div id="meldungen" aria-live="polite"></div>
+
+  <!-- Hinweis im Hochformat -->
+  <div id="drehen-hinweis"><div>Bitte das Handy quer halten ↻</div></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
