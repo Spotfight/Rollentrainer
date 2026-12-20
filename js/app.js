@@ -10,6 +10,11 @@ import { wachHalten, freigeben, vollbildUmschalten } from './screen.js';
 
 const $ = (id) => document.getElementById(id);
 
+// Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
+// so sieht man am Handy, ob die neueste Version geladen ist.
+const VERSION = '1.2';
+$('version').textContent = `v${VERSION}`;
+
 // ---------- Hintergrund ----------
 const leinwand = $('hintergrund');
 const hintergrundNeu = () => zeichneHintergrund(leinwand);
@@ -265,5 +270,5 @@ zeige((location.hash.slice(1) || 'start') === 'profil' ? 'profil' : 'start');
 
 // Service Worker: App startet auch offline.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service Worker nicht registriert', e));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('Service Worker nicht registriert', e));
 }

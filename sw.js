@@ -4,7 +4,7 @@
 // neueste Version (wichtig, solange wir viel ändern). Ohne Internet wird die
 // zuletzt gespeicherte Version genommen. Schriften kommen aus dem Speicher.
 
-const SPEICHER = 'rollentrainer-v1';
+const SPEICHER = 'rollentrainer-v2';
 
 const DATEIEN = [
   './',
@@ -69,8 +69,10 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
 
   // Eigene Dateien: erst Netz, bei Fehler aus dem Speicher.
+  // cache: 'no-cache' = beim Server nachfragen, ob es eine neuere Version gibt,
+  // statt eine bis zu 10 Minuten alte Datei aus dem Browser-Zwischenspeicher zu nehmen.
   e.respondWith(
-    fetch(anfrage)
+    fetch(anfrage, { cache: 'no-cache' })
       .then((antwort) => {
         if (antwort.ok) {
           const kopie = antwort.clone();
