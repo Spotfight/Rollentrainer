@@ -74,7 +74,7 @@ function statusText(art) {
     case 'verbunden': return `${name} verbunden`;
     case 'verbinde': return `${name} verbindet …`;
     case 'neuverbinden': return `${name}: neu verbinden ${z.zusatz}`;
-    default: return `${name} – antippen zum Verbinden`;
+    default: return `${name} verbinden`;
   }
 }
 
@@ -108,6 +108,30 @@ geraete.on('status', (s) => {
   pillenZeichnen();
 });
 
+// ---------- Demo-Modus (ein Schalter für Trainer und Puls) ----------
+function demoAn() {
+  return einstellungen.lies('demoTrainer') && einstellungen.lies('demoPuls');
+}
+
+function setzeDemo(an) {
+  einstellungen.setze({ demoTrainer: an, demoPuls: an });
+  geraete.aktualisiereDemo();
+  demoAnzeigen();
+  melde(an ? 'Demo-Modus an: simulierter Kickr und Puls' : 'Demo-Modus aus: echte Geräte', 'info', 3000);
+}
+
+function demoAnzeigen() {
+  const an = demoAn();
+  document.querySelectorAll('[data-demo-schalter]').forEach((k) => {
+    k.classList.toggle('an', an);
+    k.lastElementChild.textContent = an ? 'Demo-Modus an' : 'Demo-Modus aus';
+  });
+  $('knopf-demo-an').hidden = einstellungen.lies('demoTrainer');
+  $('bereit-text').textContent = einstellungen.lies('demoTrainer')
+    ? 'Demo-Modus ist an: Kickr und Puls werden simuliert.'
+    : 'Tippe oben links auf die Geräte zum Verbinden – oder fahre ohne Trainer mit dem Demo-Modus.';
+}
+
 // ---------- Profil & Geräte ----------
 function profilAnzeigen() {
   $('demo-trainer').checked = einstellungen.lies('demoTrainer');
@@ -121,10 +145,12 @@ function profilAnzeigen() {
 $('demo-trainer').addEventListener('change', (e) => {
   einstellungen.setze({ demoTrainer: e.target.checked });
   geraete.aktualisiereDemo();
+  demoAnzeigen();
 });
 $('demo-puls').addEventListener('change', (e) => {
   einstellungen.setze({ demoPuls: e.target.checked });
   geraete.aktualisiereDemo();
+  demoAnzeigen();
 });
 document.querySelectorAll('[data-verbinde]').forEach((k) =>
   k.addEventListener('click', () => geraete.verbinde(k.dataset.verbinde))
@@ -153,6 +179,8 @@ function freieFahrtVorbereiten() {
 
 $('knopf-start').addEventListener('click', () => {
   $('start-overlay').hidden = true;
+  // Adressleiste weg: beim Start automatisch Vollbild (nicht nötig in der installierten App).
+  if (!document.fullscreenElement && !istInstalliert()) vollbildUmschalten();
   fahrt.start();
   ansicht.sendeAnTrainer();
   wachHalten();
@@ -193,15 +221,44 @@ document.addEventListener('click', (e) => {
   switch (knopf.dataset.aktion) {
     case 'freie-fahrt': return freieFahrtVorbereiten();
     case 'profil': return geheZu('profil');
-    case 'vollbild': return vollbildUmschalten();
+    case 'vollbild':
+      if (installAnfrage) return installieren();
+      return vollbildUmschalten();
+    case 'demo': return setzeDemo(!demoAn());
+    case 'demo-an': return setzeDemo(true);
     case 'zurueck':
       if (fahrt && !fahrt.laeuft) fahrt = null;
       return geheZu('start');
   }
 });
 
+// ---------- App installieren ----------
+// Chrome meldet, wenn die Seite als App installiert werden kann.
+// Dann wird aus der Kachel "Vollbild" die Kachel "App installieren".
+let installAnfrage = null;
+
+function istInstalliert() {
+  return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches;
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installAnfrage = e;
+  $('kachel-vollbild').textContent = 'App installieren';
+});
+
+async function installieren() {
+  const anfrage = installAnfrage;
+  installAnfrage = null;
+  $('kachel-vollbild').textContent = 'Vollbild';
+  anfrage.prompt();
+  const { outcome } = await anfrage.userChoice;
+  if (outcome === 'accepted') melde('App wird installiert – danach über das Icon starten.', 'info', 6000);
+}
+
 // ---------- Start ----------
 pillenZeichnen();
+demoAnzeigen();
 geraete.start();
 if (location.hash === '#fahrt') history.replaceState(null, '', '#start');
 zeige((location.hash.slice(1) || 'start') === 'profil' ? 'profil' : 'start');

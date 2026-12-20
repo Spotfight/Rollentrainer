@@ -130,6 +130,10 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 }
 @keyframes blinken { 50% { opacity: 0.3; } }
 
+.kopf-rechts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.demo-schalter.an { background: var(--orange); color: #0c141c; border-color: transparent; }
+.demo-schalter.an .punkt { background: #0c141c; }
+
 /* ============ Startseite ============ */
 .start-raster {
   flex: 1;

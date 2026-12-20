@@ -17,9 +17,9 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - **Etappe 1 (erledigt):** Freie Fahrt mit einstellbarer Zielleistung (ERG) zum Testen.
   Die Pulszonen kommen vorläufig aus einer geschätzten Pulsschwelle (147 bpm → Z2 ≈ 120–130 bpm),
   bis in Etappe 2 der Rampentest echte Werte liefert.
-- **Hosting:** Ein privates Repo kann GitHub Pages nur mit einem bezahlten GitHub-Plan veröffentlichen.
-  Alternativen: Repo öffentlich machen oder Cloudflare Pages / Netlify (kostenlos, auch privat).
-  Die App selbst ist rein statisch und läuft überall, wo es HTTPS gibt.
+  Nachgebessert: Demo-Schalter direkt auf der Startseite und im „Bereit?“-Fenster,
+  automatisches Vollbild beim Start einer Fahrt, Kachel „App installieren“.
+- **Hosting:** Repo ist öffentlich, GitHub Pages ist aktiv: https://spotfight.github.io/Rollentrainer/
 
 ## Dateistruktur
 

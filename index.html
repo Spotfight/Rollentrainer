@@ -21,7 +21,12 @@
   <section id="seite-start" class="seite">
     <header class="kopf">
       <h1>Rollentrainer</h1>
-      <div class="status-pillen" data-status-pillen></div>
+      <div class="kopf-rechts">
+        <button class="pille demo-schalter" data-aktion="demo" data-demo-schalter>
+          <span class="punkt"></span><span>Demo-Modus aus</span>
+        </button>
+        <div class="status-pillen" data-status-pillen></div>
+      </div>
     </header>
 
     <div class="start-raster">
@@ -38,7 +43,7 @@
         <button class="knopf kachel-knopf" disabled>Rampentest<small>Etappe 2</small></button>
         <button class="knopf kachel-knopf" disabled>Verlauf<small>Etappe 4</small></button>
         <button class="knopf kachel-knopf" data-aktion="profil">Profil &amp; Geräte</button>
-        <button class="knopf kachel-knopf" data-aktion="vollbild">Vollbild</button>
+        <button class="knopf kachel-knopf" data-aktion="vollbild" id="kachel-vollbild">Vollbild</button>
       </div>
     </div>
   </section>
@@ -158,9 +163,10 @@
     <div class="ueberlagerung" id="start-overlay">
       <div class="panel dialog">
         <h2>Bereit?</h2>
-        <p class="neben">Verbinde oben links die Geräte (antippen) oder schalte unter Profil &amp; Geräte den Demo-Modus ein.</p>
+        <p class="neben" id="bereit-text"></p>
         <div class="dialog-knoepfe">
           <button class="knopf" data-aktion="zurueck">Abbrechen</button>
+          <button class="knopf" data-aktion="demo-an" id="knopf-demo-an">Mit Demo fahren</button>
           <button class="knopf knopf-gross knopf-akzent" id="knopf-start">Start</button>
         </div>
       </div>
