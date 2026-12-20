@@ -82,11 +82,11 @@ export class FahrtAnsicht {
     if (this.modus === 'erg') {
       $('modus-wert').textContent = this.zielWatt;
       $('modus-einheit').textContent = 'W';
-      $('modus-info').textContent = 'Zielleistung (ERG) · der Trainer hält die Watt';
+      $('modus-info').textContent = 'Zielleistung (ERG)';
     } else {
       $('modus-wert').textContent = this.steigung.toLocaleString('de-DE', { minimumFractionDigits: 1 });
       $('modus-einheit').textContent = '%';
-      $('modus-info').textContent = 'Steigung · Widerstand wie auf der Straße';
+      $('modus-info').textContent = 'Steigung wie auf der Straße';
     }
   }
 

@@ -231,11 +231,13 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 }
 
 .rechts-spalte { display: flex; flex-direction: column; gap: var(--abstand); min-height: 0; }
-.modus-panel { flex: 1.2; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+.modus-panel { flex: none; display: flex; flex-direction: column; gap: clamp(4px, 1.5vh, 12px); }
 .modus-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .umschalter { display: flex; gap: 4px; }
-.modus-wert-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.modus-wert { font-family: var(--zahl); font-weight: 700; font-size: clamp(2rem, 11vh, 3.8rem); line-height: 1; }
+.modus-wert-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modus-wert { font-family: var(--zahl); font-weight: 700; font-size: clamp(2rem, 11vh, 3.4rem); line-height: 1; white-space: nowrap; }
+#modus-info { font-size: 0.82rem; margin-top: 2px; }
+.plus-minus { display: flex; gap: 10px; flex: none; }
 .verlauf-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 8px; }
 #puls-verlauf { flex: 1; width: 100%; min-height: 0; }
 
