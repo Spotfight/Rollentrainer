@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raummessen</title>
+<style>
+:root{--bg:#0f1b2d;--card:#18283f;--ink:#f2f5f9;--mute:#9fb0c6;--acc:#ffb020;--ok:#3ddc97;--red:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:30px;line-height:1.1;margin:8px 0 4px}
+p.sub{color:var(--mute);margin:0 0 16px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;min-height:48px;cursor:pointer;background:var(--card);color:var(--ink)}
+button.pri{background:var(--acc);color:#1b1200;font-weight:700}
+button:disabled{opacity:.4}
+input{font:16px system-ui;width:100%;padding:10px;border-radius:10px;border:1px solid #2c4060;background:#0f1b2d;color:var(--ink)}
+.room{background:var(--card);border-radius:16px;padding:14px;margin:12px 0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.row label{font-size:13px;color:var(--mute)}
+.mrow{display:flex;gap:6px}
+.mrow button{padding:0 12px;min-height:44px;background:#24395a}
+.area{margin-top:10px;font-weight:700;color:var(--ok)}
+.top{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.del{background:transparent;color:var(--red);min-height:36px;padding:4px 8px}
+#warn{background:#3a1f22;color:#ffd4d4;border-radius:12px;padding:12px;display:none}
+#total{font-size:18px;margin:8px 0}
+/* AR-Overlay */
+#ov{display:none;position:fixed;inset:0;pointer-events:none;font-family:system-ui}
+#ov.on{display:block}
+#ov .bar{position:absolute;left:0;right:0;bottom:0;padding:16px;display:flex;flex-direction:column;gap:10px;pointer-events:auto;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+#dist{position:absolute;top:40px;left:0;right:0;text-align:center;font-size:44px;font-weight:800;color:#fff;text-shadow:0 2px 8px #000}
+#hint{position:absolute;top:100px;left:16px;right:16px;text-align:center;color:#fff;text-shadow:0 1px 4px #000}
+#ov .btns{display:flex;gap:8px}
+#ov .btns button{flex:1}
+#cross{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000}
+</style>
+</head>
+<body>
+<main>
+  <h1>Raummessen</h1>
+  <p class="sub">Länge und Breite mit der Kamera messen – oder Werte vom Laser eintragen. Die Fläche rechnet die App aus.</p>
+  <div id="warn"></div>
+  <div class="top">
+    <button class="pri" id="add">+ Raum</button>
+    <button id="copy">Liste kopieren</button>
+  </div>
+  <div id="total"></div>
+  <div id="rooms"></div>
+  <p class="sub" style="font-size:14px">Tipp: Am Boden von Wand zu Wand messen, nicht auf Wandhöhe – den Boden erkennt die Kamera am zuverlässigsten. Genauigkeit ca. 1–3 cm pro Meter.</p>
+</main>
+
+<div id="ov">
+  <div id="cross"></div>
+  <div id="dist">–</div>
+  <div id="hint">Handy langsam über den Boden schwenken …</div>
+  <div class="bar">
+    <div class="btns">
+      <button class="pri" id="pt">Punkt setzen</button>
+    </div>
+    <div class="btns">
+      <button id="redo">Neu</button>
+      <button id="take" disabled>Übernehmen</button>
+      <button id="exit">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const KEY='raummessen.v1';
+let rooms=[];
+try{rooms=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rooms))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(n==null||n==='')?'':Number(n).toFixed(2);
+
+function render(){
+  $('rooms').innerHTML=rooms.map((r,i)=>{
+    const a=(r.l>0&&r.b>0)?(r.l*r.b).toFixed(2)+' m²':'Fläche: –';
+    return `<div class="room">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input data-i="${i}" data-f="name" value="${esc(r.name)}" aria-label="Raumname">
+        <button class="del" data-del="${i}">Löschen</button>
+      </div>
+      <div class="row">
+        <div><label>Länge (m)</label><div class="mrow"><input inputmode="decimal" data-i="${i}" data-f="l" value="${fmt(r.l)}"><button data-ar="${i}:l">📷</button></div></div>
+        <div><label>Breite (m)</label><div class="mrow"><input inputmode="decimal" data-i="${i}" data-f="b" value="${fmt(r.b)}"><button data-ar="${i}:b">📷</button></div></div>
+      </div>
+      <div class="area">${a}</div></div>`}).join('');
+  const tot=rooms.reduce((s,r)=>s+((r.l>0&&r.b>0)?r.l*r.b:0),0);
+  $('total').textContent=rooms.length?`Gesamt: ${tot.toFixed(2)} m² (${rooms.length} Räume)`:'Noch kein Raum angelegt.';
+}
+
+$('add').onclick=()=>{rooms.push({name:'Raum '+(rooms.length+1),l:null,b:null});save();render()};
+$('rooms').addEventListener('change',e=>{
+  const t=e.target,i=t.dataset.i,f=t.dataset.f;if(i==null)return;
+  if(f==='name')rooms[i].name=t.value;
+  else{const v=parseFloat(t.value.replace(',','.'));rooms[i][f]=isNaN(v)?null:v}
+  save();render();
+});
+$('rooms').addEventListener('click',e=>{
+  const d=e.target.dataset;
+  if(d.del!=null){if(confirmDel(d.del)){rooms.splice(d.del,1);save();render()}}
+  if(d.ar){const [i,f]=d.ar.split(':');startAR(+i,f)}
+});
+let pendingDel=null;
+function confirmDel(i){if(pendingDel===i){pendingDel=null;return true}pendingDel=i;
+  const b=document.querySelector(`[data-del="${i}"]`);if(b)b.textContent='Wirklich?';setTimeout(()=>{pendingDel=null;render()},2500);return false}
+$('copy').onclick=async()=>{
+  const txt=rooms.map(r=>`${r.name}: ${fmt(r.l)} × ${fmt(r.b)} m = ${(r.l>0&&r.b>0)?(r.l*r.b).toFixed(2):'–'} m²`).join('\n');
+  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Kopiert ✓'}catch(e){$('copy').textContent='Nicht möglich'}
+  setTimeout(()=>$('copy').textContent='Liste kopieren',1500);
+};
+
+// ---------- AR ----------
+const warn=m=>{$('warn').style.display='block';$('warn').textContent=m};
+if(!navigator.xr)warn('Kamera-Messen geht hier nicht: Dieser Browser kann kein AR. Öffne die Seite in Chrome auf Android (mit „Google Play-Dienste für AR“). Werte eintippen geht trotzdem.');
+else navigator.xr.isSessionSupported('immersive-ar').then(ok=>{if(!ok)warn('AR wird auf diesem Gerät/Browser nicht unterstützt. Werte eintippen geht trotzdem.')});
+
+let renderer,scene,camera,reticle,hitSrc,session,target,ptA=null,ptB=null,markers=[],line=null,result=null;
+
+function setupThree(){
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;
+  renderer.domElement.style.display='none';
+  document.body.appendChild(renderer.domElement);
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.01,40);
+  scene.add(new THREE.HemisphereLight(0xffffff,0xbbbbff,1));
+  reticle=new THREE.Mesh(new THREE.RingGeometry(0.03,0.04,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffb020}));
+  reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+}
+function marker(p){const m=new THREE.Mesh(new THREE.SphereGeometry(0.012,16,16),new THREE.MeshBasicMaterial({color:0x3ddc97}));m.position.copy(p);scene.add(m);markers.push(m)}
+function setLine(a,b){
+  if(!line){line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffffff}));scene.add(line)}
+  line.geometry.setFromPoints([a,b]);line.visible=true;
+}
+function reset(){markers.forEach(m=>scene.remove(m));markers=[];ptA=ptB=null;result=null;if(line)line.visible=false;
+  $('dist').textContent='–';$('take').disabled=true;$('pt').disabled=false;$('hint').textContent='Ring auf den Startpunkt (z. B. Wandkante am Boden) und „Punkt setzen“.'}
+
+async function startAR(i,f){
+  if(!navigator.xr)return;
+  if(!renderer)setupThree();
+  target={i,f};
+  const ov=$('ov');
+  try{
+    session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:ov}});
+  }catch(e){warn('AR konnte nicht gestartet werden: '+e.message);return}
+  ov.classList.add('on');
+  ov.addEventListener('beforexrselect',e=>e.preventDefault());
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer=await session.requestReferenceSpace('viewer');
+  hitSrc=await session.requestHitTestSource({space:viewer});
+  reset();
+  $('hint').textContent=`Messe ${f==='l'?'Länge':'Breite'} – ${rooms[i].name}. Erst Handy über den Boden schwenken.`;
+  session.addEventListener('end',()=>{ov.classList.remove('on');hitSrc=null;session=null;renderer.setAnimationLoop(null)});
+  renderer.setAnimationLoop((t,frame)=>{
+    if(frame&&hitSrc){
+      const hits=frame.getHitTestResults(hitSrc);
+      if(hits.length){const pose=hits[0].getPose(renderer.xr.getReferenceSpace());
+        reticle.visible=true;reticle.matrix.fromArray(pose.transform.matrix);
+        if(ptA&&!ptB){const p=new THREE.Vector3().setFromMatrixPosition(reticle.matrix);setLine(ptA,p);$('dist').textContent=ptA.distanceTo(p).toFixed(2)+' m'}
+      }else reticle.visible=false;
+    }
+    renderer.render(scene,camera);
+  });
+}
+$('pt').onclick=()=>{
+  if(!reticle.visible){$('hint').textContent='Noch keine Fläche erkannt – Handy langsam bewegen.';return}
+  const p=new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
+  if(!ptA){ptA=p;marker(p);$('hint').textContent='Jetzt zum Endpunkt gehen und erneut „Punkt setzen“.'}
+  else if(!ptB){ptB=p;marker(p);setLine(ptA,ptB);result=ptA.distanceTo(ptB);
+    $('dist').textContent=result.toFixed(2)+' m';$('take').disabled=false;$('pt').disabled=true;
+    $('hint').textContent='Passt? „Übernehmen“ – sonst „Neu“.'}
+};
+$('redo').onclick=reset;
+$('take').onclick=()=>{if(result!=null&&target){rooms[target.i][target.f]=Math.round(result*100)/100;save();render()}session&&session.end()};
+$('exit').onclick=()=>session&&session.end();
+
+render();
+}
+</script>
+</body>
+</html>
