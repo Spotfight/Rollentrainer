@@ -3,6 +3,7 @@
 
 import * as T from '../lib/three.js';
 import { buendle, leuchtend } from './formen.js';
+import { bemalt } from './trikot.js';
 import { scheinwerfer, schatten } from './wesen.js';
 
 const RAD = 0.34;
@@ -17,8 +18,7 @@ const GRIFF = [1.0, -0.5];
 export const FARBEN = {
   trikot: '#2fb98a', trikotDunkel: '#1d7d62', hose: '#1b222b', haut: '#d9a27e',
   helm: '#f4f6f5', helmStreifen: '#2fb98a', rahmen: '#e9edf0', reifen: '#1a1d20',
-  metall: '#9aa4ac', schuh: '#f1f3f2', socke: '#ffffff', band: '#20262c', licht: '#ff3524', musterFarbe: '#f7f8f6', brille: '#22303a',
-  wm1: '#2f6fd0', wm2: '#e2392f', wm3: '#22282e', wm4: '#f2d13a', wm5: '#2fa04f',
+  metall: '#9aa4ac', schuh: '#f1f3f2', socke: '#ffffff', band: '#20262c', licht: '#ff3524', brille: '#22303a',
 };
 
 const OBEN = new T.Vector3(0, 1, 0);
@@ -39,6 +39,8 @@ export class Fahrer {
   constructor(farben = {}) {
     this.farben = { ...FARBEN, ...farben };
     this.material = leuchtend(new T.MeshLambertMaterial({ vertexColors: true }));
+    const { muster } = this.farben;
+    this.materialTrikot = muster && muster !== 'uni' ? bemalt(muster, this.farben) : null;
     this.gruppe = new T.Group();
     this.neigbar = new T.Group(); // alles, was sich in die Kurve legt
     this.gruppe.add(this.neigbar);
@@ -163,45 +165,13 @@ export class Fahrer {
     this._kugel(0.152, 'trikot', ruecken, o).scale.set(1.16, 1, 1);
     this._kugel(0.155, 'hose', becken, o).scale.set(1.12, 0.9, 1.05);
     this._kugel(0.13, 'trikot', nacken, o).scale.set(1.5, 0.85, 0.95);
-    // Muster: Ringe oder Punkte rund um den Rumpf
-    const { muster } = this.farben;
-    if (muster === 'streifen') {
-      for (const [a, b, von, breit] of [[becken, ruecken, 0.62, 1.08], [ruecken, nacken, 0.22, 1.2]]) {
-        const ring = this._stab(0.157, 0.157, 'musterFarbe', o, 16);
-        this._spanne(ring, a.clone().lerp(b, von), a.clone().lerp(b, von + 0.2));
-        ring.scale.x = breit * 1.0;
-      }
+    o.children.forEach((n) => { if (n.material === this._farbe('trikot')) n.userData.stoff = 1; });
+    // Trikottaschen: So wirkt der Rücken von hinten nicht leer.
+    if (!this.materialTrikot) {
+      const taschen = this._netz(new T.BoxGeometry(0.21, 0.11, 0.035), 'trikotDunkel', o);
+      taschen.position.set(0, 1.17, 0.285);
+      taschen.rotation.x = -0.6;
     }
-    if (muster === 'halb') {
-      const teil = this._stab(0.153, 0.156, 'musterFarbe', o, 16);
-      this._spanne(teil, becken.clone().lerp(ruecken, 0.1), ruecken.clone().lerp(nacken, 0.12));
-      teil.scale.x = 1.12;
-    }
-    if (muster === 'regenbogen') {
-      for (let i = 0; i < 5; i++) {
-        const ring = this._stab(0.158, 0.158, `wm${i + 1}`, o, 16);
-        this._spanne(ring, becken.clone().lerp(ruecken, 0.95 - i * 0.12), becken.clone().lerp(ruecken, 1.07 - i * 0.12));
-        ring.scale.x = 1.13;
-      }
-    }
-    if (muster === 'punkte') {
-      const achse = new T.Vector3();
-      const hinten = new T.Vector3();
-      [[becken, ruecken, 0.153, 1.08, [0.3, 0.62, 0.94]], [ruecken, nacken, 0.148, 1.22, [0.3, 0.62, 0.94]]].forEach(([a, b, r, breit, reihen], teil) => reihen.forEach((t, k) => {
-        achse.subVectors(b, a).normalize();
-        hinten.set(0, -achse.z, achse.y); // senkrecht zum Rücken
-        for (let i = 0; i < 7; i++) {
-          const w = ((i + ((k + teil) % 2) / 2) / 7) * Math.PI * 2;
-          const p = a.clone().lerp(b, t).addScaledVector(hinten, Math.cos(w) * r);
-          p.x += Math.sin(w) * r * breit;
-          this._kugel(0.029, 'musterFarbe', p, o);
-        }
-      }));
-    }
-    // Streifen und Trikottaschen: So wirkt der Rücken von hinten nicht leer.
-    const taschen = this._netz(new T.BoxGeometry(0.21, 0.11, 0.035), 'trikotDunkel', o);
-    taschen.position.set(0, 1.17, 0.285);
-    taschen.rotation.x = -0.6;
 
     const hals = this._stab(0.055, 0.05, 'haut', o);
     this._spanne(hals, nacken, v(0, 1.58, -0.27));
@@ -219,9 +189,11 @@ export class Fahrer {
       const schulter = v(seite * 0.185, ...SCHULTER);
       const ellbogen = v(seite * 0.245, 1.19, -0.3);
       const hand = v(seite * 0.2, GRIFF[0], GRIFF[1]);
-      this._kugel(0.068, 'trikot', schulter, o);
+      this._kugel(0.068, 'trikot', schulter, o).userData.stoff = 2;
       const aermelEnde = schulter.clone().lerp(ellbogen, 0.7);
-      this._spanne(this._stab(0.062, 0.053, 'trikot', o), schulter, aermelEnde);
+      const aermel = this._stab(0.062, 0.053, 'trikot', o);
+      aermel.userData.stoff = 2;
+      this._spanne(aermel, schulter, aermelEnde);
       this._spanne(this._stab(0.045, 0.04, 'haut', o), aermelEnde, ellbogen);
       this._kugel(0.041, 'haut', ellbogen, o);
       this._spanne(this._stab(0.04, 0.028, 'haut', o), ellbogen, hand);
@@ -255,7 +227,12 @@ export class Fahrer {
       const netze = [];
       const sammle = (o) => { if (ohne.includes(o)) return; if (o.isMesh) netze.push(o); [...o.children].forEach(sammle); };
       sammle(gruppe);
-      const m = new T.Mesh(buendle(gruppe, netze), this.material);
+      // Welche Ecken gehören zum Stoff? Nur dort malt trikot.js das Muster.
+      const stoff = netze.flatMap((n) => Array(n.geometry.index?.count ?? n.geometry.attributes.position.count).fill(n.userData.stoff ?? 0));
+      const form = buendle(gruppe, netze);
+      const bunt = gruppe === this.oberkoerper && this.materialTrikot;
+      if (bunt) form.setAttribute('stoff', new T.Float32BufferAttribute(stoff, 1));
+      const m = new T.Mesh(form, bunt || this.material);
       gruppe.add(m);
     };
     for (const b of this.beine) { fest(b.oben); fest(b.unten); fest(b.schuh); }
@@ -275,10 +252,14 @@ export class Fahrer {
   entsorge() {
     this.neigbar.traverse((o) => o.geometry?.dispose());
     this.material.dispose();
+    this.materialTrikot?.dispose();
   }
 
   /** Helligkeit, z. B. im Tunnel. */
-  setzeLicht(hell) { this.material.color.setScalar(hell); }
+  setzeLicht(hell) {
+    this.material.color.setScalar(hell);
+    this.materialTrikot?.color.setScalar(hell);
+  }
 
   /**
    * Eine Bewegung weiter. dt in s, tempo in m/s, kadenz in U/min.

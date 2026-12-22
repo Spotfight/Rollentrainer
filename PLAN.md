@@ -82,6 +82,7 @@ js/welt/bauwerke.js     Brücken, Tunnel, Wasserfall und das Gelände dazu
 js/welt/wesen.js        Modelle: Tiere, Menschen, Fahrzeuge, Boote, Ballone
 js/welt/stimmung.js     Tageszeit und Wetter: gemischter Stapel, Farben und Licht
 js/welt/wetter.js       Regen, Schneeflocken, Regenbogen
+js/welt/trikot.js       Muster, flach auf den Stoff gemalt
 js/rennen.js            Geist, Sprint- und Bergwertung, Bestenliste
 js/erfolge.js           Punkte, Level, Abzeichen
 js/ui/erfolge.js        Seite „Erfolge“
