@@ -8,7 +8,7 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - [x] **Etappe 1:** Grundgerüst (Dateistruktur, PWA, Navigation), Bluetooth Kickr + H10, simulierter Kickr/Puls, Fahrbildschirm im Design (Hintergrund statisch gezeichnet), Start/Stopp, Wake Lock, Vollbild
 - [ ] **Etappe 2:** Profil, Rampentest, Zonenberechnung
 - [ ] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
-- [ ] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf
+- [ ] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
 - [ ] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
 - [ ] **Etappe 6:** Seerunde mit Bestzeit und Geist, Feinschliff
 
@@ -124,6 +124,7 @@ Gewicht (kg), Alter, FTP (W), Pulszonen. Vor dem ersten Test: Grundlagenbereich 
 - Pro Sekunde: Zeit, Puls, Leistung, Trittfrequenz, Geschwindigkeit, Strecke.
 - Zusammenfassung: Dauer, Strecke, Ø/Max Puls, Ø Leistung, Ø Trittfrequenz, Zeit in Zonen; bei Grundlage zusätzlich Puls-Drift (Leistung/Puls 1. vs. 2. Hälfte in %).
 - Verlauf: Liste aller Fahrten, Fortschrittsgrafik „Watt bei Grundlagenpuls“ über die Wochen.
+- Vergleich (Wunsch): Ergebnisse eines Trainings mit früheren Trainings vergleichen, z. B. Ø Leistung, Ø Puls, Strecke und Dauer nebeneinander.
 
 ### Physik
 Geschwindigkeit aus Leistung, Steigung und Gesamtgewicht (Fahrer + 9 kg Rad), CdA 0,32, Crr 0,005, Luftdichte 1,225.
