@@ -6,6 +6,7 @@ import { rundenzeiten } from './welt/strecke.js';
 import { stimmungBei } from './welt/stimmung.js';
 import { BELOHNUNGEN, farbenAus, istFrei } from './look.js';
 import { ABZEICHEN, berechne } from './erfolge.js';
+import { dauerVon, GRUPPEN, profilBild, workoutMit } from './workouts.js';
 import { bestenliste, Rennen, wertungszeiten } from './rennen.js';
 import { erfolgeAnzeigen } from './ui/erfolge.js';
 import { lookAnzeigen, lookSchliessen } from './ui/look.js';
@@ -27,7 +28,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '6.1';
+const VERSION = '6.2';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -73,6 +74,7 @@ function zeige(seite) {
   else lookSchliessen();
   if (seite === 'start') startAnzeigen();
   if (seite === 'plan') planAnzeigen();
+  if (seite === 'workouts') workoutsAnzeigen();
   if (seite === 'verlauf') verlaufAnzeigen(demoAn()).catch(speicherFehler);
   if (seite === 'erfolge') erfolgeAnzeigen().catch(speicherFehler);
   if (seite === 'detail') {
@@ -502,6 +504,23 @@ function einheitVorbereiten(p) {
   }));
 }
 
+/** Seite "Workouts": typische Trainings mit deinen Wattzahlen. */
+function workoutsAnzeigen() {
+  $('workout-raster').innerHTML = GRUPPEN.map((g) => `<div class="panel"><h2>${g.name}</h2>${g.liste.map((w) => `
+    <button class="workout" data-aktion="workout-start" data-id="${w.id}">
+      <span>${w.name}<i>${Math.round(dauerVon(w) / 60)} Min</i></span>${profilBild(w)}<small>${w.text(wattAus)}</small>
+    </button>`).join('')}</div>`).join('');
+  $('workout-hinweis').textContent = `Antippen zum Starten. Berechnet mit deiner FTP von ${einstellungen.lies('ftp')} W${einstellungen.letzterTest() ? '' : ' (geschätzt, genauer nach dem Rampentest)'}.`;
+}
+
+function workoutVorbereiten(id) {
+  const w = workoutMit(id);
+  planPlatz = null; // gehört nicht zum Plan
+  test = null;
+  workout = new Workout({ name: w.name, bloecke: w.bloecke, ftp: einstellungen.lies('ftp') });
+  workoutFahrt(new Fahrt({ name: w.name, art: w.art, zielDauerSek: workout.gesamtSek, pulsZielVon: null, pulsZielBis: null }));
+}
+
 /** Fahrt mit dem aktuellen Workout verbinden und anzeigen. */
 function workoutFahrt(neueFahrt) {
   neueFahrt.on('sekunde', (probe) => { if (neueFahrt.laeuft) workout?.sekunde(probe); });
@@ -511,7 +530,7 @@ function workoutFahrt(neueFahrt) {
 
 function workoutFertig(name) {
   fahrt.programmEndeSek = fahrt.proben.length;
-  if (workout.geschafft && !geraete.trainer.istDemo) abhaken(planPlatz, name);
+  if (planPlatz && workout.geschafft && !geraete.trainer.istDemo) abhaken(planPlatz, name);
   ansicht.freiWeiter();
   const anfang = workout.geschafft ? 'Training geschafft!' : 'Workout zu Ende.';
   melde(`${anfang} Du kannst frei weiterfahren, bis du stoppst.`, 'info', 8000);
@@ -519,7 +538,7 @@ function workoutFertig(name) {
 
 /** Satz für die Zusammenfassung: Wurde die Einheit abgehakt? */
 function workoutText() {
-  if (!workout) return '';
+  if (!workout || !planPlatz) return '';
   if (geraete.trainer.istDemo) return 'Demo-Fahrten werden im Plan nicht abgehakt.';
   if (workout.geschafft) return 'Die Einheit ist im Plan abgehakt.';
   return 'Nicht ganz gefahren, deshalb nicht abgehakt. Das kannst du im Plan von Hand tun.';
@@ -850,6 +869,8 @@ document.addEventListener('click', (e) => {
     case 'plan': return geheZu('plan');
     case 'verlauf': return geheZu('verlauf');
     case 'erfolge': return geheZu('erfolge');
+    case 'workouts': return geheZu('workouts');
+    case 'workout-start': return workoutVorbereiten(knopf.dataset.id);
     case 'detail':
       fahrt = null;
       detailId = Number(knopf.dataset.id);
@@ -906,7 +927,7 @@ demoAnzeigen();
 geraete.start();
 if (location.hash === '#fahrt') history.replaceState(null, '', '#start');
 erfolgePruefen().catch((e) => console.warn('Erfolge nicht geprüft', e)); // Fahrten von früher zählen mit
-zeige(['profil', 'plan', 'verlauf', 'erfolge'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start');
+zeige(['profil', 'plan', 'verlauf', 'erfolge', 'workouts'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start');
 
 // Service Worker: App startet auch offline.
 if ('serviceWorker' in navigator) {
