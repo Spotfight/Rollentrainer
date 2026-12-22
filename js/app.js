@@ -6,6 +6,9 @@ import { bluetoothVorhanden } from './ble/common.js';
 import { Fahrt } from './ride.js';
 import { Workout } from './workout.js';
 import * as plan from './plan.js';
+import * as speicher from './speicher.js';
+import { werteAus, vergleichsfahrt } from './auswertung.js';
+import { verlaufAnzeigen, detailAnzeigen, vergleichAnzeigen, detailLoeschen, vergleichsSatz } from './ui/verlauf.js';
 import { Rampentest } from './ramptest.js';
 import { pulsZonen, leistungsZonen, grundlageAus } from './zones.js';
 import { FahrtAnsicht, zeitText } from './ui/ride-view.js';
@@ -16,7 +19,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '3.0';
+const VERSION = '4.0';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -25,7 +28,11 @@ const hintergrundNeu = () => zeichneHintergrund(leinwand);
 let groesseTimer;
 window.addEventListener('resize', () => {
   clearTimeout(groesseTimer);
-  groesseTimer = setTimeout(hintergrundNeu, 150);
+  groesseTimer = setTimeout(() => {
+    hintergrundNeu();
+    if (!$('seite-verlauf').hidden) verlaufAnzeigen(demoAn());
+    if (!$('seite-detail').hidden) vergleichAnzeigen();
+  }, 150);
 });
 hintergrundNeu();
 
@@ -45,6 +52,7 @@ geraete.on('meldung', (m) => melde(m.text, m.art, m.art === 'fehler' ? 8000 : 40
 let fahrt = null;
 let test = null;    // laufender Rampentest, sonst null
 let workout = null; // laufendes Workout, sonst null
+let detailId = null; // angezeigte Fahrt auf der Detailseite
 let planPlatz = null; // { woche, platz } der laufenden Einheit
 
 function zeige(seite) {
@@ -54,6 +62,10 @@ function zeige(seite) {
   if (seite === 'profil') profilAnzeigen();
   if (seite === 'start') startAnzeigen();
   if (seite === 'plan') planAnzeigen();
+  if (seite === 'verlauf') verlaufAnzeigen(demoAn()).catch(speicherFehler);
+  if (seite === 'detail') {
+    detailAnzeigen(detailId).then((da) => { if (!da) geheZu('verlauf'); }).catch(speicherFehler);
+  }
 }
 
 function geheZu(seite) {
@@ -230,6 +242,7 @@ document.querySelectorAll('[data-trenne]').forEach((k) =>
 // ---------- Rampentest ----------
 /** Startseite: nächste Einheit und höchstens ein Hinweis (Ruhetag oder Rampentest). */
 function startAnzeigen() {
+  unterbrocheneSuchen();
   const n = plan.naechsteEinheit(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest());
   $('naechste-woche').textContent = `Nächste Einheit · Woche ${n.woche + 1}`;
   $('naechste-name').textContent = n.einheit.name;
@@ -256,12 +269,12 @@ function testHinweisAnzeigen(testIstNaechstes) {
 
 let testVergleich = null; // letzter Test derselben Art (echt oder Demo), vor diesem
 
-function rampentestVorbereiten(platz = null) {
-  planPlatz = platz;
+function rampentestVorbereiten(p = null) {
+  planPlatz = p && { woche: p.woche, platz: p.platz };
   workout = null;
   test = new Rampentest();
   testVergleich = null;
-  const neueFahrt = new Fahrt({ name: 'Rampentest', zielDauerSek: null, pulsZielVon: null, pulsZielBis: null });
+  const neueFahrt = new Fahrt({ name: 'Rampentest', art: 'test', zielDauerSek: null, pulsZielVon: null, pulsZielBis: null });
   // Zuerst rechnet der Test, danach zeichnet die Ansicht (angemeldet in fahrtVorbereiten).
   neueFahrt.on('sekunde', (probe) => { if (neueFahrt.laeuft) test?.sekunde(probe); });
   test.on('rampenende', ({ grund, ergebnis }) => {
@@ -364,26 +377,31 @@ function hakenUmschalten(p) {
 function einheitVorbereiten(p) {
   const e = einheitAn(p);
   if (e.art === 'test') return rampentestVorbereiten(p);
-  planPlatz = p;
+  planPlatz = { woche: p.woche, platz: p.platz }; // nur Daten: wird mit zwischengespeichert
   test = null;
-  workout = new Workout({ name: e.name, bloecke: e.bloecke, ftp: einstellungen.lies('ftp') });
-
   // Pulsziel nur bei Grundlage; in der Erholungswoche die untere Hälfte.
   const von = einstellungen.lies('grundlageVon');
   const bis = einstellungen.lies('grundlageBis');
-  const mitPuls = e.art === 'grundlage';
-  const neueFahrt = new Fahrt({
+  const pulsZiel = e.art === 'grundlage' ? { von, bis: e.locker ? Math.round((von + bis) / 2) : bis } : null;
+  workout = new Workout({ name: e.name, bloecke: e.bloecke, ftp: einstellungen.lies('ftp'), pulsZiel });
+  workoutFahrt(new Fahrt({
     name: e.name,
+    art: e.art,
     zielDauerSek: workout.gesamtSek,
-    pulsZielVon: mitPuls ? von : null,
-    pulsZielBis: mitPuls ? (e.locker ? Math.round((von + bis) / 2) : bis) : null,
-  });
+    pulsZielVon: pulsZiel?.von ?? null,
+    pulsZielBis: pulsZiel?.bis ?? null,
+  }));
+}
+
+/** Fahrt mit dem aktuellen Workout verbinden und anzeigen. */
+function workoutFahrt(neueFahrt) {
   neueFahrt.on('sekunde', (probe) => { if (neueFahrt.laeuft) workout?.sekunde(probe); });
-  workout.on('phase', (phase) => { if (phase === 'fertig') workoutFertig(e.name); });
+  workout.on('phase', (phase) => { if (phase === 'fertig') workoutFertig(neueFahrt.name); });
   fahrtVorbereiten(neueFahrt);
 }
 
 function workoutFertig(name) {
+  fahrt.programmEndeSek = fahrt.proben.length;
   if (workout.geschafft && !geraete.trainer.istDemo) abhaken(planPlatz, name);
   ansicht.freiWeiter();
   const anfang = workout.geschafft ? 'Training geschafft!' : 'Workout zu Ende.';
@@ -419,12 +437,36 @@ function freieFahrtVorbereiten() {
 function fahrtVorbereiten(neueFahrt) {
   fahrt = neueFahrt;
   ansicht.verbinde(fahrt, test ?? workout);
+  fahrt.on('sekunde', (probe) => { if (probe.t % 10 === 0) zwischenspeichern(); });
   $('test-overlay').hidden = true;
+  dauerAnzeigen();
   $('start-overlay').hidden = false;
   $('stopp-overlay').hidden = true;
   $('ende-overlay').hidden = true;
   geheZu('fahrt');
 }
+
+// Länge vor dem Start einstellen: freie Fahrt und Grundlage.
+// Intervalle und Rampentest haben einen festen Ablauf.
+const DAUER_MIN = 15;
+const DAUER_MAX = 180;
+
+function dauerAnzeigen() {
+  const einstellbar = ['frei', 'grundlage'].includes(fahrt.art) && fahrt.proben.length === 0;
+  $('dauer-zeile').hidden = !einstellbar;
+  $('dauer-wert').textContent = `${Math.round((fahrt.zielDauerSek ?? 0) / 60)} Min`;
+}
+
+document.querySelectorAll('[data-dauer]').forEach((k) => k.addEventListener('click', () => {
+  const minuten = Math.min(DAUER_MAX, Math.max(DAUER_MIN, fahrt.zielDauerSek / 60 + Number(k.dataset.dauer)));
+  fahrt.zielDauerSek = minuten * 60;
+  if (workout) {
+    workout.setzeDauer(minuten * 60);
+    fahrt.name = fahrt.name.replace(/\d+ Min$/, `${minuten} Min`);
+  }
+  ansicht.zeigeZiel();
+  dauerAnzeigen();
+}));
 
 $('knopf-start').addEventListener('click', () => {
   if ((test || workout) && zustand.trainer.status !== 'verbunden') {
@@ -448,17 +490,120 @@ $('knopf-weiter').addEventListener('click', () => { $('stopp-overlay').hidden = 
 
 $('knopf-beenden').addEventListener('click', fahrtBeenden);
 
+// ---------- Speichern ----------
+const MIN_DAUER_SEK = 60;       // kürzere Fahrten werden nicht gespeichert
+const FORTSETZEN_BIS_STD = 6;   // danach nur noch speichern
+let unterbrochen = null;
+let zwischenspeicherGewarnt = false;
+
+function speicherFehler(e) {
+  console.error(e);
+  melde('Der Speicher des Browsers lässt sich nicht nutzen.', 'fehler');
+}
+
+const istDemoFahrt = () => geraete.trainer.istDemo || geraete.puls.istDemo;
+
+/** Alle 10 s: Schließt Android die App, geht höchstens wenig verloren. */
+function zwischenspeichern() {
+  if (!fahrt?.laeuft) return;
+  speicher.merkeLaufende({
+    gespeichert: Date.now(),
+    fahrt: fahrt.zustand(),
+    workout: workout?.phase === 'block' ? workout.zustand() : null,
+    planPlatz,
+    demo: istDemoFahrt(),
+  }).catch((e) => {
+    console.error('Zwischenspeichern fehlgeschlagen', e);
+    if (!zwischenspeicherGewarnt) melde('Zwischenspeichern klappt nicht: Bitte die App bis zum Ende offen lassen.', 'fehler');
+    zwischenspeicherGewarnt = true;
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') zwischenspeichern();
+});
+
+/** Speichert eine Fahrt. Liefert { eintrag, vergleich } oder null, wenn sie zu kurz war. */
+async function speichern(f, demo) {
+  if (f.proben.length < MIN_DAUER_SEK) {
+    await speicher.loescheLaufende();
+    return null;
+  }
+  const eintrag = {
+    datum: f.startDatum,
+    name: f.name,
+    art: f.art,
+    demo,
+    ...werteAus({ proben: f.proben, art: f.art, lthr: einstellungen.lies('lthr'), programmEndeSek: f.programmEndeSek }),
+  };
+  eintrag.id = await speicher.speichereFahrt(eintrag, f.proben);
+  navigator.storage?.persist?.(); // bittet Chrome, die Daten nicht von selbst zu löschen
+  return { eintrag, vergleich: vergleichsfahrt(eintrag, await speicher.alleFahrten()) };
+}
+
+/** Auf der Startseite: Gibt es eine Fahrt, die nicht beendet wurde? */
+async function unterbrocheneSuchen() {
+  try {
+    unterbrochen = (await speicher.ladeLaufende()) ?? null;
+  } catch (e) {
+    return speicherFehler(e);
+  }
+  if (unterbrochen && unterbrochen.fahrt.proben.length < MIN_DAUER_SEK) {
+    unterbrochen = null; // zu kurz, lohnt keine Nachfrage
+  }
+  $('unterbrochen-overlay').hidden = !unterbrochen;
+  if (!unterbrochen) return;
+  const f = unterbrochen.fahrt;
+  const zuAlt = Date.now() - unterbrochen.gespeichert > FORTSETZEN_BIS_STD * 3600 * 1000;
+  const istTest = f.art === 'test'; // Pause im Rampentest würde das Ergebnis verfälschen
+  $('unterbrochen-weiter').hidden = zuAlt || istTest;
+  $('unterbrochen-text').textContent =
+    `${f.name} vom ${datumText(f.startDatum)}, bisher ${zeitText(f.proben.length)}.`
+    + (istTest ? ' Ein Rampentest lässt sich nicht fortsetzen.' : '');
+}
+
+function unterbrocheneFortsetzen() {
+  $('unterbrochen-overlay').hidden = true;
+  const stand = unterbrochen;
+  test = null;
+  planPlatz = stand.planPlatz;
+  workout = stand.workout ? Workout.aus(stand.workout) : null;
+  const f = Fahrt.aus(stand.fahrt);
+  if (workout) workoutFahrt(f);
+  else fahrtVorbereiten(f);
+}
+
+async function unterbrocheneSpeichern() {
+  $('unterbrochen-overlay').hidden = true;
+  try {
+    await speichern(unterbrochen.fahrt, unterbrochen.demo);
+    melde('Fahrt gespeichert. Du findest sie im Verlauf.');
+  } catch (e) {
+    speicherFehler(e);
+  }
+}
+
 function fahrtBeenden() {
   $('stopp-overlay').hidden = true;
   fahrt.stopp();
   freigeben();
   // Trainer freigeben: kein ERG mehr, flache Straße.
   geraete.setzeSimulation({ steigung: 0 });
+  const beendet = fahrt;
+  const gespeichert = speichern(beendet, istDemoFahrt());
+  $('ende-detail').hidden = true;
+  $('ende-vergleich').textContent = '';
+  gespeichert.then((g) => {
+    if (fahrt !== beendet) return;
+    if (!g) { $('ende-vergleich').textContent = 'Unter einer Minute: nicht gespeichert.'; return; }
+    $('ende-vergleich').textContent = vergleichsSatz(g.eintrag, g.vergleich);
+    $('ende-detail').dataset.id = g.eintrag.id;
+    $('ende-detail').hidden = false;
+  }).catch(speicherFehler);
   if (test?.ergebnis) return testErgebnisAnzeigen();
   $('ende-titel').textContent = test ? 'Rampentest ohne Ergebnis beendet'
     : workout?.geschafft ? 'Training geschafft!' : 'Fahrt beendet';
   $('ende-text').textContent = workoutText();
-  const z = fahrt.zusammenfassung();
+  const z = werteAus({ proben: fahrt.proben, art: fahrt.art, lthr: einstellungen.lies('lthr') });
   const f = (v, s = 0) => (v === null ? '--' : v.toLocaleString('de-DE', { minimumFractionDigits: s, maximumFractionDigits: s }));
   $('ende-werte').innerHTML = `
     <div><span class="klein">Dauer</span><br>${zeitText(z.dauer)}</div>
@@ -483,6 +628,15 @@ document.addEventListener('click', (e) => {
     case 'naechste':
       return einheitVorbereiten(plan.naechsteEinheit(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest()));
     case 'plan': return geheZu('plan');
+    case 'verlauf': return geheZu('verlauf');
+    case 'detail':
+      fahrt = null;
+      detailId = Number(knopf.dataset.id);
+      return geheZu('detail');
+    case 'detail-loeschen':
+      return detailLoeschen().then((weg) => { if (weg) geheZu('verlauf'); }).catch(speicherFehler);
+    case 'unterbrochen-weiter': return unterbrocheneFortsetzen();
+    case 'unterbrochen-speichern': return unterbrocheneSpeichern();
     case 'plan-start':
     case 'plan-haken': {
       const p = { woche: Number(knopf.dataset.woche), platz: Number(knopf.dataset.platz) };
@@ -530,7 +684,7 @@ pillenZeichnen();
 demoAnzeigen();
 geraete.start();
 if (location.hash === '#fahrt') history.replaceState(null, '', '#start');
-zeige(['profil', 'plan'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start');
+zeige(['profil', 'plan', 'verlauf'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start');
 
 // Service Worker: App startet auch offline.
 if ('serviceWorker' in navigator) {

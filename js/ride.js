@@ -6,9 +6,13 @@ import { geraete } from './devices.js';
 
 // zielDauerSek und pulsZielVon/-Bis dürfen null sein (z. B. beim Rampentest).
 export class Fahrt extends Emitter {
-  constructor({ name, zielDauerSek, pulsZielVon, pulsZielBis }) {
+  constructor({ name, zielDauerSek, pulsZielVon, pulsZielBis, art = 'frei' }) {
     super();
     this.name = name;
+    this.art = art;             // 'frei' | 'grundlage' | 'intervalle' | 'test'
+    this.startDatum = null;
+    this.programmEndeSek = null; // ab hier frei weitergefahren
+    this._letzteSek = 0;
     this.zielDauerSek = zielDauerSek;
     this.pulsZielVon = pulsZielVon;
     this.pulsZielBis = pulsZielBis;
@@ -20,8 +24,9 @@ export class Fahrt extends Emitter {
   }
 
   start() {
-    this.startZeit = Date.now();
-    this._letzteSek = 0;
+    this.startDatum ??= new Date().toISOString();
+    // Bei einer fortgesetzten Fahrt läuft die Uhr dort weiter, wo sie stand.
+    this.startZeit = Date.now() - this._letzteSek * 1000;
     this.laeuft = true;
     // Etwas öfter als 1× pro Sekunde prüfen, damit keine Sekunde verloren geht.
     this._timer = setInterval(() => this._pruefe(), 250);
@@ -32,6 +37,29 @@ export class Fahrt extends Emitter {
     return this.laeuft || this._endSek === undefined
       ? Math.floor((Date.now() - this.startZeit) / 1000)
       : this._endSek;
+  }
+
+  /** Stand zum Zwischenspeichern; wiederherstellen() ist das Gegenstück. */
+  zustand() {
+    const { name, art, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben } = this;
+    return { name, art, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben };
+  }
+
+  static aus(stand) {
+    const f = new Fahrt(stand);
+    f.startDatum = stand.startDatum;
+    f.programmEndeSek = stand.programmEndeSek;
+    f.strecke = stand.strecke;
+    f.proben = stand.proben;
+    f._letzteSek = stand.proben.length;
+    return f;
+  }
+
+  /** Zielbereich ändern (pulsgesteuerter Modus). */
+  setzePulsZiel(von, bis) {
+    this.pulsZielVon = von;
+    this.pulsZielBis = bis;
+    this.imZielSeit = null;
   }
 
   _pruefe() {
@@ -68,22 +96,5 @@ export class Fahrt extends Emitter {
     clearInterval(this._timer);
     this._endSek = this.sekunden;
     this.laeuft = false;
-  }
-
-  /** Einfache Zusammenfassung (ausführlicher in Etappe 4). */
-  zusammenfassung() {
-    const mittel = (feld) => {
-      const werte = this.proben.map((p) => p[feld]).filter((v) => v !== null && v !== undefined);
-      return werte.length ? werte.reduce((a, b) => a + b, 0) / werte.length : null;
-    };
-    const pulse = this.proben.map((p) => p.puls).filter(Boolean);
-    return {
-      dauer: this.sekunden,
-      strecke: this.strecke,
-      leistung: mittel('leistung'),
-      puls: mittel('puls'),
-      pulsMax: pulse.length ? Math.max(...pulse) : null,
-      kadenz: mittel('kadenz'),
-    };
   }
 }

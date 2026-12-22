@@ -62,15 +62,22 @@ export class FahrtAnsicht {
     }
     this._zeigeModus();
     this._zielGemeldet = !!programm; // ein Programm meldet sein Ende selbst
-    $('fahrt-name').textContent = fahrt.name;
-    $('w-zielzeit').textContent = fahrt.zielDauerSek ? `/ ${zeitText(fahrt.zielDauerSek)}` : '';
-    $('w-zeit').textContent = '0:00';
-    $('w-strecke').textContent = '0,00';
-    $('fortschritt-balken').style.width = '0%';
+    this.zeigeZiel();
+    $('w-zeit').textContent = zeitText(fahrt.proben.length); // > 0 bei fortgesetzter Fahrt
+    $('w-strecke').textContent = zahl(fahrt.strecke / 1000, 2);
+    if (!programm) $('fortschritt-balken').style.width = '0%';
     this._markiereZielzonen();
     fahrt.on('sekunde', () => this._sekunde());
     this._puls(geraete.aktuell().puls);
-    zeichnePulsVerlauf($('puls-verlauf'), [], fahrt.pulsZielVon, fahrt.pulsZielBis);
+    zeichnePulsVerlauf($('puls-verlauf'), fahrt.proben, fahrt.pulsZielVon, fahrt.pulsZielBis);
+  }
+
+  /** Name und Zieldauer (auch wenn die Länge vor dem Start geändert wird). */
+  zeigeZiel() {
+    const f = this.fahrt;
+    $('fahrt-name').textContent = f.name;
+    $('w-zielzeit').textContent = f.zielDauerSek ? `/ ${zeitText(f.zielDauerSek)}` : '';
+    if (this.programm) this._zeigeModus();
   }
 
   /** Welche Knöpfe im rechten Panel zu sehen sind. */
@@ -109,6 +116,12 @@ export class FahrtAnsicht {
   _aendere(richtung) {
     if (this.programm) {
       this.programm.aendere?.(richtung);
+      const r = this.programm.regler;
+      if (r && r.von !== this.fahrt.pulsZielVon) {
+        this.fahrt.setzePulsZiel(r.von, r.bis);
+        this._markiereZielzonen();
+        this._puls(geraete.aktuell().puls);
+      }
       return this._zeigeModus();
     }
     if (this.modus === 'erg') {
@@ -141,6 +154,7 @@ export class FahrtAnsicht {
   /** Panel rechts während eines Workouts. */
   _zeigeWorkout() {
     const p = this.programm;
+    if (p.regler) return this._zeigePulsgesteuert();
     const n = p.naechster;
     $('modus-titel').textContent = p.block.name;
     $('modus-wert').textContent = p.zielWatt;
@@ -148,6 +162,18 @@ export class FahrtAnsicht {
     $('modus-info').textContent = p.wartet
       ? 'Angehalten: keine Daten vom Kickr'
       : `Noch ${zeitText(p.restSek)}${n ? ` · dann ${n.name} ${n.watt} W` : ''}`;
+    $('fortschritt-balken').style.width = `${p.anteil * 100}%`;
+  }
+
+  _zeigePulsgesteuert() {
+    const p = this.programm;
+    const { von, bis, ohnePuls } = p.regler;
+    $('modus-titel').textContent = 'Pulsgesteuert';
+    $('modus-wert').textContent = ohnePuls ? p.zielWatt : `${von}–${bis}`;
+    $('modus-einheit').textContent = ohnePuls ? 'W' : 'bpm';
+    const rest = `noch ${zeitText(p.restSek)}`;
+    $('modus-info').textContent = p.wartet ? 'Angehalten: keine Daten vom Kickr'
+      : ohnePuls ? `Kein Puls: Watt gehalten · ${rest}` : `${p.zielWatt} W · ${rest}`;
     $('fortschritt-balken').style.width = `${p.anteil * 100}%`;
   }
 

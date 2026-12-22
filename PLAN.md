@@ -8,7 +8,7 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - [x] **Etappe 1:** Grundgerüst (Dateistruktur, PWA, Navigation), Bluetooth Kickr + H10, simulierter Kickr/Puls, Fahrbildschirm im Design (Hintergrund statisch gezeichnet), Start/Stopp, Wake Lock, Vollbild
 - [x] **Etappe 2:** Profil, Rampentest, Zonenberechnung
 - [x] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
-- [ ] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
+- [x] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
 - [ ] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
 - [ ] **Etappe 6:** Seerunde mit Bestzeit und Geist, Feinschliff
 - [ ] **Etappe 7:** Richtige Android-App, Training läuft im Hintergrund weiter
@@ -27,7 +27,11 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - **Etappe 3 (erledigt, mit Demo geprüft, noch nicht am echten Kickr):** Fortlaufender Trainingsplan mit Abhaken,
   Workouts im ERG-Modus, Hinweis auf Ruhetage, danach freies Weiterfahren. +/- ändert alle Blöcke um 5 %.
   Zyklus 1: Sweet Spot, VO2max, Sweet Spot; Zyklus 2 umgekehrt. Abgehakt wird ab 80 % gefahrener Zeit, Demo nie.
-  Grundlage fährt vorläufig mit fester Leistung (65 % FTP, Erholung 60 %), bis in Etappe 4 der Puls steuert.
+- **Etappe 4 (erledigt, mit Demo geprüft, noch nicht am echten Kickr):** Grundlage wird vom Puls gesteuert,
+  Fahrten ab 1 Min werden gespeichert, Verlauf mit „Watt bei Grundlagenpuls“, Vergleich zweier Fahrten.
+  Die laufende Fahrt wird alle 10 s zwischengespeichert und lässt sich nach einem Abbruch fortsetzen (bis 6 Std).
+  Länge von freier Fahrt und Grundlage ist vor dem Start einstellbar (15–180 Min, Standard bleibt).
+  Puls-Drift ohne die ersten 5 Min und ohne das freie Weiterfahren. Demo-Fahrten zählen nie mit echten zusammen.
 - **Hosting:** Repo ist öffentlich, GitHub Pages ist aktiv: https://spotfight.github.io/Rollentrainer/
 
 ## Dateistruktur
@@ -53,10 +57,15 @@ js/sim/sim-heartrate.js Simulierter Pulsgurt (Demo)
 js/ramptest.js          Rampentest: Ablauf und Auswertung
 js/workout.js           Workout aus Blöcken (ERG)
 js/plan.js              Trainingsplan: Wochen, Einheiten, nächste Einheit
+js/pulsregler.js        Pulsgesteuerter Modus: Leistung nach Puls regeln
+js/speicher.js          Fahrten in der IndexedDB
+js/auswertung.js        Zusammenfassung, Drift, Vergleichsfahrt
 js/ride.js              Eine laufende Fahrt (Sekundentakt, Strecke, Verlauf)
 js/ui/ride-view.js      Anzeige des Fahrbildschirms
 js/ui/background.js     Gezeichnete Alpensee-Landschaft
 js/ui/hr-chart.js       Mini-Pulsverlauf
+js/ui/diagramm.js       Liniendiagramm (SVG)
+js/ui/verlauf.js        Seiten Verlauf und Fahrt im Detail
 ```
 
 ---

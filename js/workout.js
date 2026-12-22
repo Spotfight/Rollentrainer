@@ -3,12 +3,16 @@
 // Ereignisse 'ziel' (neue Watt) und 'phase' ('block' | 'fertig').
 
 import { Emitter } from './events.js';
+import { Pulsregler } from './pulsregler.js';
 
 const summe = (bloecke) => bloecke.reduce((s, b) => s + b.sek, 0);
 
 export class Workout extends Emitter {
-  /** bloecke: [{ name, sek, von, bis }] – von/bis in % der FTP (Anfang/Ende des Blocks). */
-  constructor({ name, bloecke, ftp }) {
+  /**
+   * bloecke: [{ name, sek, von, bis }] – von/bis in % der FTP (Anfang/Ende des Blocks).
+   * pulsZiel: { von, bis } in bpm – dann bestimmt der Puls die Leistung.
+   */
+  constructor({ name, bloecke, ftp, pulsZiel = null }) {
     super();
     this.art = 'workout';
     this.name = name;
@@ -21,7 +25,27 @@ export class Workout extends Emitter {
     this.anpassung = 100;   // % – mit +/- verstellbar
     this.wartet = false;    // true = keine Trainerdaten, Workout steht still
     this.gesamtSek = summe(bloecke);
+    this.regler = pulsZiel
+      ? new Pulsregler({ ftp, ...pulsZiel, watt: (ftp * bloecke[0].von) / 100 })
+      : null;
     this.zielWatt = this._watt();
+  }
+
+  /** Stand zum Zwischenspeichern; mit Workout.aus() geht es dort weiter. */
+  zustand() {
+    const { name, bloecke, ftp, index, blockSek, gefahrenSek, anpassung, regler: r } = this;
+    return {
+      name, bloecke, ftp, index, blockSek, gefahrenSek, anpassung,
+      regler: r && { von: r.von, bis: r.bis, watt: r.watt, sek: r.sek },
+    };
+  }
+
+  static aus({ name, bloecke, ftp, regler, ...stand }) {
+    const w = new Workout({ name, bloecke, ftp });
+    Object.assign(w, stand);
+    if (regler) w.regler = new Pulsregler({ ftp, ...regler });
+    w.zielWatt = w._watt();
+    return w;
   }
 
   get block() { return this.bloecke[this.index]; }
@@ -48,8 +72,15 @@ export class Workout extends Emitter {
     if (this.wartet) return;
     this.blockSek++;
     this.gefahrenSek++;
+    this.regler?.sekunde(probe.puls);
     if (this.blockSek >= this.block.sek) this.weiter();
     else this._zielPruefen();
+  }
+
+  /** Länge vor dem Start ändern; nur sinnvoll bei einem einzigen Block (Grundlage). */
+  setzeDauer(sek) {
+    this.bloecke = [{ ...this.bloecke[0], sek }];
+    this.gesamtSek = sek;
   }
 
   /** Zum nächsten Block (auch per Knopf "Überspringen"). */
@@ -65,13 +96,15 @@ export class Workout extends Emitter {
     this.emit('phase', this.phase);
   }
 
-  /** Leistung für den Rest des Workouts anpassen (Schritte von 5 %). */
+  /** Leistung für den Rest anpassen (Schritte von 5 %) bzw. Pulsziel verschieben. */
   aendere(richtung) {
-    this.anpassung = Math.min(120, Math.max(50, this.anpassung + richtung * 5));
+    if (this.regler) this.regler.aendere(richtung);
+    else this.anpassung = Math.min(120, Math.max(50, this.anpassung + richtung * 5));
     this._zielPruefen();
   }
 
   _watt(b = this.block, sek = this.blockSek) {
+    if (this.regler) return this.regler.watt;
     const prozent = b.von + (b.bis - b.von) * (sek / b.sek);
     const watt = (this.ftp * prozent * this.anpassung) / 10000;
     // Beim gleitenden Einfahren in 5-W-Schritten, sonst käme jede Sekunde ein Befehl.

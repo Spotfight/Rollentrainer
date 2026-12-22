@@ -45,9 +45,61 @@
         <button class="knopf kachel-knopf" data-aktion="freie-fahrt">Freie Fahrt</button>
         <button class="knopf kachel-knopf" disabled>Seerunde<small>Etappe 6</small></button>
         <button class="knopf kachel-knopf" data-aktion="rampentest">Rampentest<small id="test-stand"></small></button>
-        <button class="knopf kachel-knopf" disabled>Verlauf<small>Etappe 4</small></button>
+        <button class="knopf kachel-knopf" data-aktion="verlauf">Verlauf</button>
         <button class="knopf kachel-knopf" data-aktion="profil">Profil &amp; Geräte</button>
         <button class="knopf kachel-knopf" data-aktion="vollbild" id="kachel-vollbild">Vollbild</button>
+      </div>
+    </div>
+
+    <!-- Fahrt wurde unterbrochen (App geschlossen oder abgestürzt) -->
+    <div class="ueberlagerung" id="unterbrochen-overlay" hidden>
+      <div class="panel dialog">
+        <h2>Unterbrochene Fahrt</h2>
+        <p class="neben" id="unterbrochen-text"></p>
+        <div class="dialog-knoepfe">
+          <button class="knopf" data-aktion="unterbrochen-speichern">Beenden und speichern</button>
+          <button class="knopf knopf-gross knopf-akzent" data-aktion="unterbrochen-weiter" id="unterbrochen-weiter">Fortsetzen</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== VERLAUF ===================== -->
+  <section id="seite-verlauf" class="seite" hidden>
+    <header class="kopf">
+      <button class="knopf" data-aktion="zurueck">‹ Zurück</button>
+      <h1>Verlauf</h1>
+      <span></span>
+    </header>
+    <div class="verlauf-raster">
+      <div class="panel fahrten-liste" id="fahrten-liste"></div>
+      <div class="panel diagramm-panel">
+        <h2>Watt bei Grundlagenpuls</h2>
+        <p class="neben" id="fortschritt-text"></p>
+        <p class="neben" id="fortschritt-leer">Noch keine Daten. Die Linie entsteht aus deinen Grundlagenfahrten.</p>
+        <div class="diagramm-box" id="fortschritt-diagramm"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FAHRT IM DETAIL ===================== -->
+  <section id="seite-detail" class="seite" hidden>
+    <header class="kopf">
+      <button class="knopf" data-aktion="verlauf">‹ Verlauf</button>
+      <h1 id="detail-titel"></h1>
+      <button class="knopf" id="detail-loeschen" data-aktion="detail-loeschen">Löschen</button>
+    </header>
+    <div class="verlauf-raster">
+      <div class="panel detail-werte">
+        <label class="vergleich-zeile"><span class="neben">Vergleichen mit</span><select id="vergleich-wahl"></select></label>
+        <table id="vergleich-tabelle"></table>
+      </div>
+      <div class="panel diagramm-panel">
+        <div class="legende" id="detail-legende"><span class="diese">Diese Fahrt</span><span class="andere">Andere Fahrt</span></div>
+        <div class="klein">Leistung (W)</div>
+        <div class="diagramm-box" id="diagramm-leistung"></div>
+        <div class="klein">Puls (bpm)</div>
+        <div class="diagramm-box" id="diagramm-puls"></div>
       </div>
     </div>
   </section>
@@ -203,6 +255,12 @@
       <div class="panel dialog">
         <h2>Bereit?</h2>
         <p class="neben" id="bereit-text"></p>
+        <div class="dauer-zeile" id="dauer-zeile">
+          <span>Länge</span>
+          <button class="knopf" data-dauer="-5" aria-label="5 Minuten kürzer">−</button>
+          <b id="dauer-wert">45 Min</b>
+          <button class="knopf" data-dauer="5" aria-label="5 Minuten länger">+</button>
+        </div>
         <div class="dialog-knoepfe">
           <button class="knopf" data-aktion="zurueck">Abbrechen</button>
           <button class="knopf" data-aktion="demo-an" id="knopf-demo-an">Mit Demo fahren</button>
@@ -222,13 +280,15 @@
       </div>
     </div>
 
-    <!-- Kurze Zusammenfassung (ausführlich in Etappe 4) -->
+    <!-- Kurze Zusammenfassung (ausführlich unter "Vergleichen") -->
     <div class="ueberlagerung" id="ende-overlay" hidden>
       <div class="panel dialog">
         <h2 id="ende-titel">Fahrt beendet</h2>
         <p class="neben" id="ende-text"></p>
         <div class="ende-werte" id="ende-werte"></div>
+        <p class="neben" id="ende-vergleich"></p>
         <div class="dialog-knoepfe">
+          <button class="knopf knopf-gross" data-aktion="detail" id="ende-detail" hidden>Vergleichen</button>
           <button class="knopf knopf-gross knopf-akzent" data-aktion="zurueck">Zur Startseite</button>
         </div>
       </div>

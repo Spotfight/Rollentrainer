@@ -12,12 +12,12 @@ export const TEST_ABSTAND_WOCHEN = 8;
 const TEST_FRISCH_WOCHEN = 4; // ist der letzte Test jünger, gibt es Intervalle statt Test
 
 function grundlage(minuten, locker = false) {
-  // Bis zum pulsgesteuerten Modus (Etappe 4): feste Leistung, mit +/- anpassbar.
+  // Der Puls steuert die Leistung; die Prozente sind nur der Startwert.
   return {
     art: 'grundlage',
     locker,
     name: `${locker ? 'Locker' : 'Grundlage'} ${minuten} Min`,
-    text: (w) => `${minuten} Min bei ca. ${w(locker ? 60 : 65)} W`,
+    text: (w) => `${minuten} Min, dein Puls steuert die Leistung`,
     bloecke: [block(locker ? 'Locker' : 'Grundlage', minuten, locker ? 60 : 65)],
   };
 }
