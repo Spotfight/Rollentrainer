@@ -22,7 +22,7 @@ const zahl = (v, stellen = 0) =>
 export class FahrtAnsicht {
   constructor() {
     this.fahrt = null;
-    this.test = null;
+    this.programm = null;
     // Freie Fahrt: ERG (Zielleistung) oder Steigung
     const ftp = einstellungen.lies('ftp');
     this.modus = 'erg';
@@ -45,25 +45,23 @@ export class FahrtAnsicht {
     return Math.round((ftp * 0.65) / 5) * 5;
   }
 
-  /** Neue Fahrt anzeigen (noch nicht gestartet). test: Rampentest oder null. */
-  verbinde(fahrt, test = null) {
+  /** Neue Fahrt anzeigen (noch nicht gestartet). programm: Rampentest, Workout oder null. */
+  verbinde(fahrt, programm = null) {
     this.fahrt = fahrt;
-    this.test = test;
+    this.programm = programm;
     // Hat sich die FTP geändert, passt die alte Zielleistung nicht mehr.
     const ftp = einstellungen.lies('ftp');
     if (ftp !== this._ftpStand) {
       this._ftpStand = ftp;
       this.zielWatt = this._startWatt(ftp);
     }
-    $('modus-umschalter').hidden = !!test;
-    $('plus-minus').hidden = !!test;
-    $('test-knopf').hidden = !test;
-    if (test) {
-      test.on('ziel', () => { if (fahrt.laeuft) this.sendeAnTrainer(); });
-      test.on('phase', () => this._zeigeTest());
+    this._knoepfe();
+    if (programm) {
+      programm.on('ziel', () => { if (fahrt.laeuft) this.sendeAnTrainer(); });
+      programm.on('phase', () => this._zeigeModus());
     }
     this._zeigeModus();
-    this._zielGemeldet = false;
+    this._zielGemeldet = !!programm; // ein Programm meldet sein Ende selbst
     $('fahrt-name').textContent = fahrt.name;
     $('w-zielzeit').textContent = fahrt.zielDauerSek ? `/ ${zeitText(fahrt.zielDauerSek)}` : '';
     $('w-zeit').textContent = '0:00';
@@ -75,9 +73,29 @@ export class FahrtAnsicht {
     zeichnePulsVerlauf($('puls-verlauf'), [], fahrt.pulsZielVon, fahrt.pulsZielBis);
   }
 
+  /** Welche Knöpfe im rechten Panel zu sehen sind. */
+  _knoepfe() {
+    const art = this.programm?.art;
+    $('modus-umschalter').hidden = !!art;
+    $('plus-minus').hidden = art === 'test';
+    $('test-knopf').hidden = art !== 'test';
+    $('block-weiter').hidden = art !== 'workout';
+  }
+
+  /** Workout geschafft: mit der letzten Leistung frei weiterfahren. */
+  freiWeiter() {
+    this.zielWatt = Math.max(40, Math.round(this.programm.zielWatt / 5) * 5);
+    this._ftpStand = null; // nächste freie Fahrt beginnt wieder mit der normalen Startleistung
+    this.modus = 'erg';
+    this.programm = null;
+    this._knoepfe();
+    this._zeigeModus();
+    this.sendeAnTrainer();
+  }
+
   /** Steuerbefehl an den Trainer schicken (beim Start und bei Änderungen). */
   sendeAnTrainer() {
-    if (this.test) geraete.setzeZielleistung(this.test.zielWatt);
+    if (this.programm) geraete.setzeZielleistung(this.programm.zielWatt);
     else if (this.modus === 'erg') geraete.setzeZielleistung(this.zielWatt);
     else geraete.setzeSimulation({ steigung: this.steigung });
   }
@@ -89,6 +107,10 @@ export class FahrtAnsicht {
   }
 
   _aendere(richtung) {
+    if (this.programm) {
+      this.programm.aendere?.(richtung);
+      return this._zeigeModus();
+    }
     if (this.modus === 'erg') {
       this.zielWatt = Math.min(600, Math.max(40, this.zielWatt + richtung * 10));
     } else {
@@ -100,7 +122,7 @@ export class FahrtAnsicht {
 
   /** Panel rechts während des Rampentests. */
   _zeigeTest() {
-    const t = this.test;
+    const t = this.programm;
     const rest = zeitText(t.restSek);
     const texte = {
       einfahren: ['Rampentest · Einfahren', `Locker treten, Rampe in ${rest}`, 'Rampe starten'],
@@ -116,8 +138,22 @@ export class FahrtAnsicht {
     $('fortschritt-balken').style.width = `${t.anteil * 100}%`;
   }
 
+  /** Panel rechts während eines Workouts. */
+  _zeigeWorkout() {
+    const p = this.programm;
+    const n = p.naechster;
+    $('modus-titel').textContent = p.block.name;
+    $('modus-wert').textContent = p.zielWatt;
+    $('modus-einheit').textContent = p.anpassung === 100 ? 'W' : `W · ${p.anpassung} %`;
+    $('modus-info').textContent = p.wartet
+      ? 'Angehalten: keine Daten vom Kickr'
+      : `Noch ${zeitText(p.restSek)}${n ? ` · dann ${n.name} ${n.watt} W` : ''}`;
+    $('fortschritt-balken').style.width = `${p.anteil * 100}%`;
+  }
+
   _zeigeModus() {
-    if (this.test) return this._zeigeTest();
+    if (this.programm?.art === 'test') return this._zeigeTest();
+    if (this.programm) return this._zeigeWorkout();
     $('modus-titel').textContent = 'Freie Fahrt';
     document.querySelectorAll('[data-modus]').forEach((k) =>
       k.classList.toggle('aktiv', k.dataset.modus === this.modus)
@@ -178,7 +214,7 @@ export class FahrtAnsicht {
     const sek = f.sekunden;
     $('w-zeit').textContent = zeitText(sek);
     $('w-strecke').textContent = zahl(f.strecke / 1000, 2);
-    if (this.test) this._zeigeTest();
+    if (this.programm) this._zeigeModus();
     else $('fortschritt-balken').style.width = `${Math.min(100, (sek / f.zielDauerSek) * 100)}%`;
     zeichnePulsVerlauf($('puls-verlauf'), f.proben, f.pulsZielVon, f.pulsZielBis);
     if (f.zielDauerSek && !this._zielGemeldet && sek >= f.zielDauerSek) {

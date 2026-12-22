@@ -62,6 +62,7 @@ export function werteRampeAus(proben) {
 export class Rampentest extends Emitter {
   constructor() {
     super();
+    this.art = 'test';
     this.phase = 'einfahren';
     this.phaseSek = 0;        // Sekunden in der aktuellen Phase
     this.zielWatt = ABLAUF.einfahrenWatt;

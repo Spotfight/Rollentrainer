@@ -7,7 +7,7 @@ Nur für mich, Daten bleiben auf dem Gerät.
 
 - [x] **Etappe 1:** Grundgerüst (Dateistruktur, PWA, Navigation), Bluetooth Kickr + H10, simulierter Kickr/Puls, Fahrbildschirm im Design (Hintergrund statisch gezeichnet), Start/Stopp, Wake Lock, Vollbild
 - [x] **Etappe 2:** Profil, Rampentest, Zonenberechnung
-- [ ] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
+- [x] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
 - [ ] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
 - [ ] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
 - [ ] **Etappe 6:** Seerunde mit Bestzeit und Geist, Feinschliff
@@ -24,6 +24,10 @@ Nur für mich, Daten bleiben auf dem Gerät.
   Rampentest mit Auswertung, Vergleich zum letzten Test, Übernahme ins Profil und Erinnerung nach 8 Wochen.
   Pulsschwelle = Puls, als der 1-Minuten-Durchschnitt die neue FTP erreicht. Ohne Kickr-Daten hält der Test an.
   Einfahren und Ausrollen lassen sich abkürzen. Demo-Tests zählen nicht für Vergleich und Erinnerung echter Tests.
+- **Etappe 3 (erledigt, mit Demo geprüft, noch nicht am echten Kickr):** Fortlaufender Trainingsplan mit Abhaken,
+  Workouts im ERG-Modus, Hinweis auf Ruhetage, danach freies Weiterfahren. +/- ändert alle Blöcke um 5 %.
+  Zyklus 1: Sweet Spot, VO2max, Sweet Spot; Zyklus 2 umgekehrt. Abgehakt wird ab 80 % gefahrener Zeit, Demo nie.
+  Grundlage fährt vorläufig mit fester Leistung (65 % FTP, Erholung 60 %), bis in Etappe 4 der Puls steuert.
 - **Hosting:** Repo ist öffentlich, GitHub Pages ist aktiv: https://spotfight.github.io/Rollentrainer/
 
 ## Dateistruktur
@@ -47,6 +51,8 @@ js/ble/heartrate.js     Polar H10 über Heart Rate Service
 js/sim/sim-trainer.js   Simulierter Kickr (Demo)
 js/sim/sim-heartrate.js Simulierter Pulsgurt (Demo)
 js/ramptest.js          Rampentest: Ablauf und Auswertung
+js/workout.js           Workout aus Blöcken (ERG)
+js/plan.js              Trainingsplan: Wochen, Einheiten, nächste Einheit
 js/ride.js              Eine laufende Fahrt (Sekundentakt, Strecke, Verlauf)
 js/ui/ride-view.js      Anzeige des Fahrbildschirms
 js/ui/background.js     Gezeichnete Alpensee-Landschaft

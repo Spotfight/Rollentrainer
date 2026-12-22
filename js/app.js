@@ -4,6 +4,8 @@ import * as einstellungen from './settings.js';
 import { geraete } from './devices.js';
 import { bluetoothVorhanden } from './ble/common.js';
 import { Fahrt } from './ride.js';
+import { Workout } from './workout.js';
+import * as plan from './plan.js';
 import { Rampentest } from './ramptest.js';
 import { pulsZonen, leistungsZonen, grundlageAus } from './zones.js';
 import { FahrtAnsicht, zeitText } from './ui/ride-view.js';
@@ -14,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '2.0';
+const VERSION = '3.0';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -41,14 +43,17 @@ geraete.on('meldung', (m) => melde(m.text, m.art, m.art === 'fehler' ? 8000 : 40
 // Die Seite steht in der Adresse (#start, #profil, #fahrt), damit die
 // Zurück-Taste von Android funktioniert.
 let fahrt = null;
-let test = null; // laufender Rampentest, sonst null
+let test = null;    // laufender Rampentest, sonst null
+let workout = null; // laufendes Workout, sonst null
+let planPlatz = null; // { woche, platz } der laufenden Einheit
 
 function zeige(seite) {
   document.querySelectorAll('.seite').forEach((s) => {
     s.hidden = s.id !== `seite-${seite}`;
   });
   if (seite === 'profil') profilAnzeigen();
-  if (seite === 'start') testHinweisAnzeigen();
+  if (seite === 'start') startAnzeigen();
+  if (seite === 'plan') planAnzeigen();
 }
 
 function geheZu(seite) {
@@ -223,13 +228,27 @@ document.querySelectorAll('[data-trenne]').forEach((k) =>
 );
 
 // ---------- Rampentest ----------
-/** Startseite: an den Test erinnern (noch keiner oder älter als 8 Wochen). */
-function testHinweisAnzeigen() {
+/** Startseite: nächste Einheit und höchstens ein Hinweis (Ruhetag oder Rampentest). */
+function startAnzeigen() {
+  const n = plan.naechsteEinheit(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest());
+  $('naechste-woche').textContent = `Nächste Einheit · Woche ${n.woche + 1}`;
+  $('naechste-name').textContent = n.einheit.name;
+  $('naechste-text').textContent = n.einheit.text(wattAus);
+  testHinweisAnzeigen(n.einheit.art === 'test');
+  const tage = plan.tageSeitTraining(einstellungen.lies('planErledigt'));
+  if (tage === 0 || tage === 1) {
+    $('test-hinweis').hidden = false;
+    $('test-hinweis').textContent = `${tage ? 'Gestern' : 'Heute schon'} trainiert: Ein Ruhetag dazwischen tut gut.`;
+  }
+}
+
+/** An den Test erinnern (noch keiner oder älter als 8 Wochen). */
+function testHinweisAnzeigen(testIstNaechstes) {
   const letzter = einstellungen.letzterTest();
   const wochen = einstellungen.wochenSeitTest();
   $('test-stand').textContent = letzter ? `zuletzt ${datumText(letzter.datum)}` : 'noch keiner';
   const faellig = wochen === null || wochen >= einstellungen.TEST_ALLE_WOCHEN;
-  $('test-hinweis').hidden = !faellig;
+  $('test-hinweis').hidden = !faellig || testIstNaechstes;
   $('test-hinweis').textContent = wochen === null
     ? 'Tipp: Fahr zuerst einen Rampentest, damit deine Zonen stimmen.'
     : `Neuer Rampentest fällig: Der letzte ist ${wochen} Wochen her.`;
@@ -237,7 +256,9 @@ function testHinweisAnzeigen() {
 
 let testVergleich = null; // letzter Test derselben Art (echt oder Demo), vor diesem
 
-function rampentestVorbereiten() {
+function rampentestVorbereiten(platz = null) {
+  planPlatz = platz;
+  workout = null;
   test = new Rampentest();
   testVergleich = null;
   const neueFahrt = new Fahrt({ name: 'Rampentest', zielDauerSek: null, pulsZielVon: null, pulsZielBis: null });
@@ -248,6 +269,11 @@ function rampentestVorbereiten() {
     // Sofort speichern: So geht nichts verloren, falls die App beim Ausrollen zugeht.
     const demo = geraete.trainer.istDemo || geraete.puls.istDemo;
     testVergleich = einstellungen.letzterTest(demo);
+    // Vor dem Speichern: Danach gilt der Test als frisch und der Platz im Plan wird anders belegt.
+    if (!demo) {
+      const p = planPlatz ?? plan.offenerTestPlatz(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest());
+      if (p) abhaken(p, 'Rampentest');
+    }
     einstellungen.setze({
       tests: [...einstellungen.lies('tests'), { datum: new Date().toISOString(), ...ergebnis, demo }],
     });
@@ -286,12 +312,102 @@ $('knopf-uebernehmen').addEventListener('click', () => {
 
 $('test-knopf').addEventListener('click', () => { if (fahrt?.laeuft) test?.weiter(); });
 
+// ---------- Trainingsplan ----------
+const wattAus = (prozent) => Math.round((einstellungen.lies('ftp') * prozent) / 100);
+
+function abhaken({ woche, platz }, name, manuell = false) {
+  einstellungen.setze({
+    planErledigt: {
+      ...einstellungen.lies('planErledigt'),
+      [plan.schluessel(woche, platz)]: { datum: new Date().toISOString(), name, manuell },
+    },
+  });
+}
+
+/** Zeigt den 4-Wochen-Zyklus, in dem die nächste Einheit liegt. */
+function planAnzeigen() {
+  const erledigt = einstellungen.lies('planErledigt');
+  const testWochen = einstellungen.wochenSeitTest();
+  const aktuell = plan.naechsteEinheit(erledigt, testWochen).woche;
+  const erste = aktuell - (aktuell % 4);
+  $('plan-raster').innerHTML = [0, 1, 2, 3].map((i) => {
+    const woche = erste + i;
+    const zeilen = plan.einheitenDerWoche(woche, testWochen).map((e, platz) => {
+      const fertig = erledigt[plan.schluessel(woche, platz)];
+      const name = fertig?.name ?? e.name;
+      const info = fertig ? datumText(fertig.datum) : e.text(wattAus);
+      const daten = `data-woche="${woche}" data-platz="${platz}"`;
+      return `<div class="plan-einheit ${fertig ? 'erledigt' : ''}">
+        <button class="plan-start" data-aktion="plan-start" ${daten}>${name}<small>${info}</small></button>
+        <button class="plan-haken" data-aktion="plan-haken" ${daten} aria-pressed="${!!fertig}" aria-label="${name} abhaken"><span>✓</span></button>
+      </div>`;
+    }).join('');
+    return `<div class="panel plan-woche ${woche === aktuell ? 'aktuell' : ''}">
+      <h2>Woche ${woche + 1}${i === 3 ? '<small>Erholung</small>' : ''}</h2>${zeilen}</div>`;
+  }).join('');
+}
+
+const einheitAn = ({ woche, platz }) => plan.einheitenDerWoche(woche, einstellungen.wochenSeitTest())[platz];
+
+function hakenUmschalten(p) {
+  const erledigt = { ...einstellungen.lies('planErledigt') };
+  const k = plan.schluessel(p.woche, p.platz);
+  if (erledigt[k]) {
+    delete erledigt[k];
+    einstellungen.setze({ planErledigt: erledigt });
+  } else {
+    abhaken(p, einheitAn(p).name, true);
+  }
+  planAnzeigen();
+}
+
+function einheitVorbereiten(p) {
+  const e = einheitAn(p);
+  if (e.art === 'test') return rampentestVorbereiten(p);
+  planPlatz = p;
+  test = null;
+  workout = new Workout({ name: e.name, bloecke: e.bloecke, ftp: einstellungen.lies('ftp') });
+
+  // Pulsziel nur bei Grundlage; in der Erholungswoche die untere Hälfte.
+  const von = einstellungen.lies('grundlageVon');
+  const bis = einstellungen.lies('grundlageBis');
+  const mitPuls = e.art === 'grundlage';
+  const neueFahrt = new Fahrt({
+    name: e.name,
+    zielDauerSek: workout.gesamtSek,
+    pulsZielVon: mitPuls ? von : null,
+    pulsZielBis: mitPuls ? (e.locker ? Math.round((von + bis) / 2) : bis) : null,
+  });
+  neueFahrt.on('sekunde', (probe) => { if (neueFahrt.laeuft) workout?.sekunde(probe); });
+  workout.on('phase', (phase) => { if (phase === 'fertig') workoutFertig(e.name); });
+  fahrtVorbereiten(neueFahrt);
+}
+
+function workoutFertig(name) {
+  if (workout.geschafft && !geraete.trainer.istDemo) abhaken(planPlatz, name);
+  ansicht.freiWeiter();
+  const anfang = workout.geschafft ? 'Training geschafft!' : 'Workout zu Ende.';
+  melde(`${anfang} Du kannst frei weiterfahren, bis du stoppst.`, 'info', 8000);
+}
+
+/** Satz für die Zusammenfassung: Wurde die Einheit abgehakt? */
+function workoutText() {
+  if (!workout) return '';
+  if (geraete.trainer.istDemo) return 'Demo-Fahrten werden im Plan nicht abgehakt.';
+  if (workout.geschafft) return 'Die Einheit ist im Plan abgehakt.';
+  return 'Nicht ganz gefahren, deshalb nicht abgehakt. Das kannst du im Plan von Hand tun.';
+}
+
+$('block-weiter').addEventListener('click', () => { if (fahrt?.laeuft) workout?.weiter(); });
+
 // ---------- Fahrt ----------
 const ansicht = new FahrtAnsicht();
 ansicht.onZiel = () => melde('Ziel erreicht! Die Fahrt geht weiter, bis du stoppst.', 'info', 7000);
 
 function freieFahrtVorbereiten() {
   test = null;
+  workout = null;
+  planPlatz = null;
   fahrtVorbereiten(new Fahrt({
     name: 'Freie Fahrt',
     zielDauerSek: 45 * 60,
@@ -302,7 +418,7 @@ function freieFahrtVorbereiten() {
 
 function fahrtVorbereiten(neueFahrt) {
   fahrt = neueFahrt;
-  ansicht.verbinde(fahrt, test);
+  ansicht.verbinde(fahrt, test ?? workout);
   $('test-overlay').hidden = true;
   $('start-overlay').hidden = false;
   $('stopp-overlay').hidden = true;
@@ -311,8 +427,8 @@ function fahrtVorbereiten(neueFahrt) {
 }
 
 $('knopf-start').addEventListener('click', () => {
-  if (test && zustand.trainer.status !== 'verbunden') {
-    return melde('Für den Rampentest muss der Kickr verbunden sein.', 'fehler');
+  if ((test || workout) && zustand.trainer.status !== 'verbunden') {
+    return melde('Für diese Einheit muss der Kickr verbunden sein.', 'fehler');
   }
   $('start-overlay').hidden = true;
   // Adressleiste weg: beim Start automatisch Vollbild (nicht nötig in der installierten App).
@@ -339,7 +455,9 @@ function fahrtBeenden() {
   // Trainer freigeben: kein ERG mehr, flache Straße.
   geraete.setzeSimulation({ steigung: 0 });
   if (test?.ergebnis) return testErgebnisAnzeigen();
-  $('ende-titel').textContent = test ? 'Rampentest ohne Ergebnis beendet' : 'Fahrt beendet';
+  $('ende-titel').textContent = test ? 'Rampentest ohne Ergebnis beendet'
+    : workout?.geschafft ? 'Training geschafft!' : 'Fahrt beendet';
+  $('ende-text').textContent = workoutText();
   const z = fahrt.zusammenfassung();
   const f = (v, s = 0) => (v === null ? '--' : v.toLocaleString('de-DE', { minimumFractionDigits: s, maximumFractionDigits: s }));
   $('ende-werte').innerHTML = `
@@ -362,6 +480,14 @@ document.addEventListener('click', (e) => {
   if (!knopf) return;
   switch (knopf.dataset.aktion) {
     case 'freie-fahrt': return freieFahrtVorbereiten();
+    case 'naechste':
+      return einheitVorbereiten(plan.naechsteEinheit(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest()));
+    case 'plan': return geheZu('plan');
+    case 'plan-start':
+    case 'plan-haken': {
+      const p = { woche: Number(knopf.dataset.woche), platz: Number(knopf.dataset.platz) };
+      return knopf.dataset.aktion === 'plan-start' ? einheitVorbereiten(p) : hakenUmschalten(p);
+    }
     case 'rampentest': return rampentestVorbereiten();
     case 'profil': return geheZu('profil');
     case 'vollbild':
@@ -404,7 +530,7 @@ pillenZeichnen();
 demoAnzeigen();
 geraete.start();
 if (location.hash === '#fahrt') history.replaceState(null, '', '#start');
-zeige((location.hash.slice(1) || 'start') === 'profil' ? 'profil' : 'start');
+zeige(['profil', 'plan'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start');
 
 // Service Worker: App startet auch offline.
 if ('serviceWorker' in navigator) {

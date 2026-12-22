@@ -145,7 +145,8 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 }
 .naechste { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .naechste-name { font-family: var(--zahl); font-size: clamp(1.6rem, 6vh, 2.4rem); font-weight: 700; }
-.naechste .knopf-gross { align-self: flex-start; margin-top: 8px; }
+.naechste p { margin: 0; }
+.naechste-knoepfe { display: flex; gap: 10px; margin-top: 4px; }
 .start-knoepfe {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -153,6 +154,21 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
   gap: var(--abstand);
 }
 .kachel-knopf { background: var(--panel); border-radius: var(--rund); font-size: 1.05rem; }
+
+/* ============ Trainingsplan ============ */
+.plan-raster { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--abstand); }
+.plan-raster .panel { padding: 10px; }
+.plan-raster h2 { margin-bottom: 6px; }
+.plan-raster h2 small { font-size: 0.75rem; }
+.plan-woche.aktuell { border-color: var(--mint); }
+.plan-einheit { display: grid; grid-template-columns: 1fr 44px; gap: 4px; align-items: center; min-height: 60px; border-top: 1px solid var(--panel-rand); }
+.plan-einheit button { background: none; border: 0; color: var(--text); font: inherit; min-height: 52px; padding: 0; cursor: pointer; touch-action: manipulation; }
+.plan-start { text-align: left; font-weight: 600 !important; }
+.plan-start small { display: block; margin: 2px 0 0; font-size: 0.75rem; }
+.plan-einheit.erledigt .plan-start { color: var(--neben); }
+.plan-haken span { display: grid; place-items: center; width: 28px; height: 28px; margin: auto; border-radius: 50%; border: 2px solid var(--grau); color: transparent; font-weight: 700; }
+.erledigt .plan-haken span { background: var(--mint); border-color: var(--mint); color: #0c141c; }
+.plan-hinweis { margin: 0; align-self: flex-start; background: var(--panel); border-radius: 10px; padding: 4px 10px; font-size: 0.82rem; }
 
 /* ============ Profil & Geräte ============ */
 .profil-raster {
@@ -206,7 +222,15 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 /* Im „Bereit?“-Fenster müssen die Geräte-Knöpfe antippbar bleiben. */
 .fahrt-kopf:has(~ #start-overlay:not([hidden])) .status-pillen { position: relative; z-index: 6; }
 .fahrt-titel { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+/* Kopfzeile bleibt einzeilig, damit der Pulsverlauf Platz behält. */
+.fahrt-kopf .status-pillen { flex-wrap: nowrap; flex: none; }
+.fahrt-kopf .pille { padding: 0 10px; font-size: 0.8rem; gap: 6px; white-space: nowrap; }
+.fahrt-titel { min-width: 0; }
+.fahrt-titel .knopf { flex: none; }
 .fahrt-titel #fahrt-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: var(--panel);
   border-radius: 999px;
   padding: 11px 16px;

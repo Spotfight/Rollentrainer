@@ -31,11 +31,14 @@
 
     <div class="start-raster">
       <div class="panel naechste">
-        <div class="klein">Nächste Einheit</div>
-        <div class="naechste-name">Freie Fahrt</div>
-        <p class="neben">Der Trainingsplan kommt in Etappe 3.</p>
+        <div class="klein" id="naechste-woche">Nächste Einheit</div>
+        <div class="naechste-name" id="naechste-name"></div>
+        <p class="neben" id="naechste-text"></p>
         <p class="hinweis" id="test-hinweis" hidden></p>
-        <button class="knopf knopf-gross knopf-akzent" data-aktion="freie-fahrt">Start</button>
+        <div class="naechste-knoepfe">
+          <button class="knopf knopf-gross knopf-akzent" data-aktion="naechste">Start</button>
+          <button class="knopf knopf-gross" data-aktion="plan">Plan</button>
+        </div>
       </div>
 
       <div class="start-knoepfe">
@@ -47,6 +50,17 @@
         <button class="knopf kachel-knopf" data-aktion="vollbild" id="kachel-vollbild">Vollbild</button>
       </div>
     </div>
+  </section>
+
+  <!-- ===================== TRAININGSPLAN ===================== -->
+  <section id="seite-plan" class="seite" hidden>
+    <header class="kopf">
+      <button class="knopf" data-aktion="zurueck">‹ Zurück</button>
+      <h1>Trainingsplan</h1>
+      <span></span>
+    </header>
+    <div class="plan-raster" id="plan-raster"></div>
+    <p class="neben plan-hinweis">Einheit antippen zum Starten. Mit dem Kreis hakst du sie von Hand ab.</p>
   </section>
 
   <!-- ===================== PROFIL & GERÄTE ===================== -->
@@ -149,6 +163,7 @@
         <div class="panel modus-panel">
           <div class="modus-kopf">
             <div class="klein" id="modus-titel">Freie Fahrt</div>
+            <button class="knopf knopf-klein" id="block-weiter" hidden>Überspringen</button>
             <div class="umschalter" id="modus-umschalter">
               <button class="knopf knopf-klein aktiv" data-modus="erg">ERG</button>
               <button class="knopf knopf-klein" data-modus="sim">Steigung</button>
@@ -211,6 +226,7 @@
     <div class="ueberlagerung" id="ende-overlay" hidden>
       <div class="panel dialog">
         <h2 id="ende-titel">Fahrt beendet</h2>
+        <p class="neben" id="ende-text"></p>
         <div class="ende-werte" id="ende-werte"></div>
         <div class="dialog-knoepfe">
           <button class="knopf knopf-gross knopf-akzent" data-aktion="zurueck">Zur Startseite</button>

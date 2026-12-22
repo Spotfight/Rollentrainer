@@ -17,6 +17,7 @@ export const STANDARD = {
   demoPuls: false,      // simulierter Pulsgurt, wenn kein echter verbunden ist
   trainerId: null,      // gemerkte Bluetooth-Geräte
   pulsId: null,
+  planErledigt: {},     // abgehakte Einheiten, siehe plan.js
   tests: [],            // Rampentests: {datum, ftp, lthr, besteMinute, pulsMax, demo}
 };
 
