@@ -11,6 +11,7 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - [ ] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
 - [ ] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
 - [ ] **Etappe 6:** Seerunde mit Bestzeit und Geist, Feinschliff
+- [ ] **Etappe 7:** Richtige Android-App, Training läuft im Hintergrund weiter
 
 ## Stand / Notizen
 
@@ -125,6 +126,7 @@ Gewicht (kg), Alter, FTP (W), Pulszonen. Vor dem ersten Test: Grundlagenbereich 
 - Zusammenfassung: Dauer, Strecke, Ø/Max Puls, Ø Leistung, Ø Trittfrequenz, Zeit in Zonen; bei Grundlage zusätzlich Puls-Drift (Leistung/Puls 1. vs. 2. Hälfte in %).
 - Verlauf: Liste aller Fahrten, Fortschrittsgrafik „Watt bei Grundlagenpuls“ über die Wochen.
 - Vergleich (Wunsch): Ergebnisse eines Trainings mit früheren Trainings vergleichen, z. B. Ø Leistung, Ø Puls, Strecke und Dauer nebeneinander.
+- Laufende Fahrt regelmäßig zwischenspeichern: Beendet Android die App, lässt sich das Training danach fortsetzen.
 
 ### Physik
 Geschwindigkeit aus Leistung, Steigung und Gesamtgewicht (Fahrer + 9 kg Rad), CdA 0,32, Crr 0,005, Luftdichte 1,225.
@@ -139,6 +141,13 @@ In freier Fahrt und auf Rundstrecken wird die Steigung an den Kickr gesendet (au
 ### Rundstrecke (Etappe 6)
 - „Seerunde“: feste Runde ca. 5 km, überwiegend flach mit kleinen Wellen.
 - Rundenzeit, Bestzeit, Geist der Bestzeit fährt sichtbar mit, Abstand in Sekunden (+/-).
+
+### Richtige App (Etappe 7, Wunsch)
+- Ziel: Kurz aus der App wechseln (z. B. Spotify neu starten), ohne dass das Training abbricht.
+- Zeit, Aufzeichnung, Workout-Steuerung und Bluetooth zu Kickr und H10 laufen im Hintergrund weiter.
+- Idee: Vorhandene Web-App in eine Android-App verpacken (z. B. Capacitor), mit Vordergrunddienst und dauerhafter Benachrichtigung („Training läuft“). Bluetooth dann nativ statt über Web Bluetooth.
+- Grund: Im Browser kann Android die Seite im Hintergrund bremsen, einfrieren oder beenden; das lässt sich dort nicht sicher verhindern.
+- Test: Während der Fahrt mehrere Minuten in Spotify bleiben, danach fehlen keine Daten und das Training läuft noch.
 
 ### Bildschirme
 Start (Nächste Einheit + Start, Freie Fahrt, Seerunde, Rampentest, Verlauf, Profil & Geräte), Fahrt, Zusammenfassung, Verlauf, Profil & Geräte.
