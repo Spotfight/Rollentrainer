@@ -405,3 +405,18 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
   }
 }
 #detail-titel small { font-size: 0.85rem; }
+
+/* ============ Wenig Platz (z. B. mit Adressleiste) ============ */
+/* Startseite: Kopfzeile einzeilig, DEMO steht dort schon im Schalter. */
+#seite-start .kopf-rechts, #seite-start .status-pillen { flex-wrap: nowrap; }
+#seite-start .pille { padding: 0 10px; font-size: 0.8rem; gap: 6px; white-space: nowrap; }
+#seite-start .status-pillen .demo { display: none; }
+#seite-start .kopf h1 { white-space: nowrap; }
+.dialog { max-height: 100%; overflow: auto; }
+@media (max-height: 340px) {
+  .naechste { gap: 4px; }
+  #naechste-text { display: none; }
+  .naechste-name { font-size: 1.3rem; }
+  .naechste .knopf-gross { min-height: 48px; }
+  .naechste .hinweis { font-size: 0.85rem; }
+}

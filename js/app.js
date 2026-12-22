@@ -19,7 +19,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '4.0';
+const VERSION = '4.1';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -132,6 +132,7 @@ function pillenZeichnen() {
 geraete.on('status', (s) => {
   zustand[s.art] = { status: s.status, zusatz: s.zusatz || '', istDemo: s.istDemo };
   pillenZeichnen();
+  bereitAnzeigen();
 });
 
 // ---------- Demo-Modus (ein Schalter für Trainer und Puls) ----------
@@ -146,6 +147,20 @@ function setzeDemo(an) {
   melde(an ? 'Demo-Modus an: simulierter Kickr und Puls' : 'Demo-Modus aus: echte Geräte', 'info', 3000);
 }
 
+/** Plan-Einheiten und Rampentest brauchen den Kickr (echt oder Demo). */
+const kickrFehlt = () => !!(test || workout) && zustand.trainer.status !== 'verbunden';
+
+/** "Bereit?"-Fenster: Fehlt der Kickr, wird aus "Start" der Knopf zum Verbinden. */
+function bereitAnzeigen() {
+  const fehlt = kickrFehlt();
+  $('knopf-start').textContent = !fehlt ? 'Start'
+    : zustand.trainer.status === 'getrennt' ? 'Kickr verbinden' : 'Kickr verbindet …';
+  $('bereit-text').textContent = einstellungen.lies('demoTrainer')
+    ? 'Demo-Modus ist an: Kickr und Puls werden simuliert.'
+    : fehlt ? 'Diese Einheit steuert den Kickr. Verbinde ihn zuerst oder fahr mit Demo.'
+      : 'Geräte verbindest du oben links.';
+}
+
 function demoAnzeigen() {
   const an = demoAn();
   document.querySelectorAll('[data-demo-schalter]').forEach((k) => {
@@ -153,9 +168,7 @@ function demoAnzeigen() {
     k.lastElementChild.textContent = an ? 'Demo-Modus an' : 'Demo-Modus aus';
   });
   $('knopf-demo-an').hidden = einstellungen.lies('demoTrainer');
-  $('bereit-text').textContent = einstellungen.lies('demoTrainer')
-    ? 'Demo-Modus ist an: Kickr und Puls werden simuliert.'
-    : 'Tippe oben links auf die Geräte zum Verbinden – oder fahre ohne Trainer mit dem Demo-Modus.';
+  bereitAnzeigen();
 }
 
 // ---------- Profil & Geräte ----------
@@ -440,6 +453,7 @@ function fahrtVorbereiten(neueFahrt) {
   fahrt.on('sekunde', (probe) => { if (probe.t % 10 === 0) zwischenspeichern(); });
   $('test-overlay').hidden = true;
   dauerAnzeigen();
+  bereitAnzeigen();
   $('start-overlay').hidden = false;
   $('stopp-overlay').hidden = true;
   $('ende-overlay').hidden = true;
@@ -469,9 +483,7 @@ document.querySelectorAll('[data-dauer]').forEach((k) => k.addEventListener('cli
 }));
 
 $('knopf-start').addEventListener('click', () => {
-  if ((test || workout) && zustand.trainer.status !== 'verbunden') {
-    return melde('Für diese Einheit muss der Kickr verbunden sein.', 'fehler');
-  }
+  if (kickrFehlt()) return geraete.verbinde('trainer');
   $('start-overlay').hidden = true;
   // Adressleiste weg: beim Start automatisch Vollbild (nicht nötig in der installierten App).
   if (!document.fullscreenElement && !istInstalliert()) vollbildUmschalten();
