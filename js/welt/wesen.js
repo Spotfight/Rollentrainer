@@ -1,9 +1,9 @@
 // Modelle für alles, was lebt oder fährt. Vorn ist −z, Nullpunkt am Boden.
 
 import * as T from '../lib/three.js';
-import { bewegt, kiste, kugel, schattenBild, stab, verschmelze } from './formen.js';
+import { bewegt, leuchtend, kiste, kugel, schattenBild, stab, verschmelze } from './formen.js';
 
-export const DING = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+export const DING = leuchtend(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 /** Für Großes in der Ferne: ohne Dunst, sonst verschwindet es. */
 export const FERN = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
 let fleckMaterial;
@@ -16,6 +16,34 @@ export function schatten(breite, laenge) {
   const m = new T.Mesh(fleckForm, fleckMaterial);
   m.scale.set(breite, 1, laenge);
   m.position.set(breite * 0.12, 0.05, 0);
+  return m;
+}
+
+let scheinMaterial;
+/** Runder oder länglicher Lichtfleck, nur nachts sichtbar. */
+export function lichtMaterial() {
+  if (scheinMaterial) return scheinMaterial;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,214,140,0.85)');
+  g.addColorStop(0.4, 'rgba(255,196,112,0.32)');
+  g.addColorStop(1, 'rgba(255,180,90,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const karte = new T.CanvasTexture(c);
+  karte.colorSpace = T.SRGBColorSpace;
+  scheinMaterial = new T.MeshBasicMaterial({ map: karte, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  return scheinMaterial;
+}
+
+/** Scheinwerferlicht auf der Straße vor einem Fahrzeug. */
+export function scheinwerfer(breite = 2, laenge = 7) {
+  fleckForm ??= new T.CircleGeometry(0.5, 16).rotateX(-Math.PI / 2);
+  const m = new T.Mesh(fleckForm, lichtMaterial());
+  m.scale.set(breite, 1, laenge);
+  m.position.set(0, 0.06, -laenge * 0.5 - 0.6);
   return m;
 }
 
@@ -255,6 +283,7 @@ export function fahrzeug(art) {
   const g = new T.Group();
   g.add(netz(FAHRZEUGE[art]()));
   g.add(art === 'vespa' ? schatten(1, 2.2) : art === 'postbus' ? schatten(3, 8.6) : schatten(2.6, 5));
+  g.add(scheinwerfer(art === 'vespa' ? 2.4 : 4, 11));
   return g;
 }
 

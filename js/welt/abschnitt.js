@@ -5,12 +5,12 @@ import * as T from '../lib/three.js';
 import { abschnittBei, wertBei } from './welten.js';
 import { rauschen, stufe, wuerfel, wolkig } from './zufall.js';
 import { baueBruecke, baueMaterialien, baueTunnel, felsAnteil, formeGelaende, gesperrt, SEE_HOEHE } from './bauwerke.js';
-import { bewegt, flaeche, kiste, kugel, schattenBild, stab, verschmelze } from './formen.js';
-import { DING, tierForm, zuschauerFormen } from './wesen.js';
+import { bewegt, flaeche, kiste, kugel, schattenBild, stab, strassenbelag, verschmelze, verschneit } from './formen.js';
+import { lichtMaterial, tierForm, zuschauerFormen } from './wesen.js';
 import { SONNE } from './ferne.js';
 
 export const LAENGE = 100;
-const BUNT = new Set(['pfosten', 'huette', 'landhaus', 'strandhaus', 'kirche', 'leuchtturm', 'kuh', 'schaf', 'schatten', 'schwan', 'schirmRot', 'schirmBlau', 'schirmGelb', 'laterne', 'leitplanke', 'mensch0', 'mensch1', 'mensch2', 'mensch3', 'fischerboot']);
+const BUNT = new Set(['pfosten', 'huette', 'landhaus', 'strandhaus', 'kirche', 'leuchtturm', 'kuh', 'schaf', 'schatten', 'schwan', 'schirmRot', 'schirmBlau', 'schirmGelb', 'laterne', 'leitplanke', 'schein', 'mensch0', 'mensch1', 'mensch2', 'mensch3', 'fischerboot']);
 const BAEUME = { tanne: [3.6, 7.5], laub: [3.4, 5], birke: [2.8, 6.5], zypresse: [1.6, 7.5], pinie: [5.4, 6], olive: [3, 3], palme: [4, 6.5] }; // Schatten: Breite, Höhe
 const PFLANZEN = new Set([...Object.keys(BAEUME), 'busch', 'halm', 'schilf', 'blumeGelb', 'blumeWeiss', 'blumeRot', 'sonnenblume', 'lavendel', 'rebe']);
 // So viele Abschnitte weit ist Kleines sichtbar (alles andere immer)
@@ -121,7 +121,10 @@ function haus({ breite, tiefe, wand, dach, dachArt, laden, hoehe = 4.6 }) {
     teile.push({ geo: new T.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).scale(breite + 1, 1.7, tiefe + 1).translate(0, hoehe + 0.85, 0), unten: dach, oben: dach });
   }
   for (const x of [-breite / 3.4, breite / 3.4]) {
-    for (const y of [1.5, 3.4]) teile.push({ geo: new T.BoxGeometry(1, 1.15, 0.12).translate(x, y, tiefe / 2), unten: laden, oben: laden });
+    for (const y of [1.5, 3.4]) {
+      teile.push({ geo: new T.BoxGeometry(1.25, 1.2, 0.1).translate(x, y, tiefe / 2), unten: laden, oben: laden });
+      teile.push({ geo: new T.BoxGeometry(0.62, 0.95, 0.14).translate(x, y, tiefe / 2), unten: '#f3e3b0', oben: '#f3e3b0' });
+    }
   }
   teile.push({ geo: new T.BoxGeometry(1.1, 2.1, 0.14).translate(0, 1.05, tiefe / 2), unten: laden, oben: laden });
   return verschmelze(teile);
@@ -242,14 +245,15 @@ function stadttor() {
 /** Was sich alle Abschnitte teilen (nur einmal gebaut). */
 export function baueVorrat() {
   return {
-    boden: new T.MeshLambertMaterial({ vertexColors: true, map: bodenBild() }),
-    strasse: new T.MeshLambertMaterial({ map: strassenBild() }),
-    ding: DING,
+    boden: verschneit(new T.MeshLambertMaterial({ vertexColors: true, map: bodenBild() })),
+    strasse: strassenbelag(new T.MeshLambertMaterial({ map: strassenBild() })),
+    ding: bewegt('', { userData: { schnee: true } }),
     // Wind: Gras zittert, Bäume wiegen sich
     pflanze: bewegt(`
       float wind = sin(zeit * 1.3 + phase) + 0.5 * sin(zeit * 2.9 + phase * 2.3);
       transformed.x += wind * (0.011 * max(position.y, 0.0) + 0.035 * smoothstep(0.05, 0.5, position.y));
-      transformed.z += 0.6 * wind * 0.011 * max(position.y, 0.0);`),
+      transformed.z += 0.6 * wind * 0.011 * max(position.y, 0.0);`, { userData: { schnee: true } }),
+    schein: new T.CircleGeometry(4.2, 18).rotateX(-Math.PI / 2),
     jubel: bewegt('transformed.y += pow(abs(sin(zeit * 3.4 + phase * 4.0)), 2.0) * 0.16; transformed.x += sin(zeit * 6.0 + phase) * 0.05 * smoothstep(1.4, 2.0, position.y);'),
     schwimmt: bewegt('transformed.y += sin(zeit * 1.1 + phase) * 0.05;'),
     fleck: new T.MeshBasicMaterial({ map: schattenBild(), transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
@@ -450,6 +454,7 @@ export class Abschnitt {
     const setze = (art, s, q, groesse = 1, drehung = z() * 6.28, tiefer = 0.15) => {
       if (gesperrt(welt, s, q)) return;
       (liste[art] ??= []).push({ p: punkt(s, q, boden(s, q) - tiefer), groesse, drehung, ton: 0.8 + z() * 0.36, warm: z() });
+      if (art === 'laterne') (liste.schein ??= []).push({ p: punkt(s, q * 0.8, kurs.hoehe(s) + 0.08), groesse: 1, drehung: 0 });
       if (BAEUME[art] && Math.abs(q) < 75) wirfSchatten(art, s, q, groesse);
     };
     // Schatten liegt vom Baum weg in Sonnenrichtung flach auf dem Hang
@@ -633,7 +638,7 @@ export class Abschnitt {
     const v = new T.Vector3();
     for (const [art, orte] of Object.entries(liste)) {
       if (!orte.length) continue;
-      const material = art === 'schatten' ? vorrat.fleck : art === 'schwan' ? vorrat.schwimmt : art.startsWith('mensch') ? vorrat.jubel
+      const material = art === 'schatten' ? vorrat.fleck : art === 'schein' ? lichtMaterial() : art === 'schwan' ? vorrat.schwimmt : art.startsWith('mensch') ? vorrat.jubel
         : PFLANZEN.has(art) ? vorrat.pflanze : vorrat.ding;
       const bild = new T.InstancedMesh(vorrat[art], material, orte.length);
       const baum = !!BAEUME[art];

@@ -3,6 +3,9 @@
 import * as einstellungen from './settings.js';
 import { kursVon, WELTEN } from './welt/welten.js';
 import { rundenzeiten } from './welt/strecke.js';
+import { stimmungBei } from './welt/stimmung.js';
+import { farbenAus, hatBestzeit } from './look.js';
+import { lookAnzeigen, lookSchliessen } from './ui/look.js';
 import { geraete } from './devices.js';
 import { bluetoothVorhanden } from './ble/common.js';
 import { Fahrt } from './ride.js';
@@ -21,7 +24,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '5.3';
+const VERSION = '5.4';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -63,6 +66,8 @@ function zeige(seite) {
     s.hidden = s.id !== `seite-${seite}`;
   });
   if (seite === 'profil') profilAnzeigen();
+  if (seite === 'profil') lookAnzeigen();
+  else lookSchliessen();
   if (seite === 'start') startAnzeigen();
   if (seite === 'plan') planAnzeigen();
   if (seite === 'verlauf') verlaufAnzeigen(demoAn()).catch(speicherFehler);
@@ -108,11 +113,32 @@ function weltVerwerfen() {
   $('welt').replaceWith($('welt').cloneNode());
 }
 
+// Gleiche Farben = gleiches Objekt, damit die Figur nur bei Änderungen neu entsteht
+let lookFarben = { look: null, farben: null };
+function meineFarben() {
+  const look = einstellungen.lies('look');
+  if (lookFarben.look !== look) lookFarben = { look, farben: farbenAus(look) };
+  return lookFarben.farben;
+}
+
+/** Was die Welt für das nächste Bild wissen muss. */
+function weltStand() {
+  const welt = fahrt?.welt ?? einstellungen.lies('welt');
+  return {
+    strecke: fahrt?.streckeJetzt ?? 0,
+    tempo: fahrt?.laeuft ? fahrt.tempo : 0,
+    kadenz: fahrt?.laeuft ? geraete.aktuell().kadenz ?? 0 : 0,
+    welt,
+    stimmung: fahrt?.stimmung ?? stimmungBei(welt, einstellungen.lies('stimmungNr'), einstellungen.lies('stimmungSaat')),
+    farben: meineFarben(),
+  };
+}
+
 /** Lädt und baut die 3D-Welt, nur beim ersten Mal. */
 function weltHolen() {
   weltLaden ??= import('./welt/welt.js').then(({ Welt }) => new Welt(
     $('welt'),
-    () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0, kadenz: fahrt?.laeuft ? geraete.aktuell().kadenz ?? 0 : 0, welt: fahrt?.welt ?? einstellungen.lies('welt') }),
+    weltStand,
     () => (weltGewuenscht ? weltAufgeben : weltVerwerfen)('Die 3D-Landschaft läuft auf diesem Gerät nicht flüssig und ist jetzt aus. Deine Fahrt geht normal weiter.'),
   ));
   return weltLaden;
@@ -499,7 +525,10 @@ $('block-weiter').addEventListener('click', () => { if (fahrt?.laeuft) workout?.
 const ansicht = new FahrtAnsicht();
 ansicht.onZiel = () => melde('Ziel erreicht! Die Fahrt geht weiter, bis du stoppst.', 'info', 7000);
 
-ansicht.onRunde = (nr, sek) => melde(`Runde ${nr} geschafft: ${zeitText(sek)}`, 'info', 6000);
+ansicht.onRunde = (nr, sek) => {
+  melde(`Runde ${nr} geschafft: ${zeitText(sek)}`, 'info', 6000);
+  einstellungen.setze({ stimmungNr: fahrt.stimmungJetzt + 1 });
+};
 
 function freieFahrtVorbereiten() {
   test = null;
@@ -576,6 +605,7 @@ $('knopf-start').addEventListener('click', () => {
   // Adressleiste weg: beim Start automatisch Vollbild (nicht nötig in der installierten App).
   if (!document.fullscreenElement && !istInstalliert()) vollbildUmschalten();
   fahrt.start();
+  einstellungen.setze({ stimmungNr: fahrt.stimmungJetzt + 1 }); // nächste Fahrt: andere Stimmung
   ansicht.sendeAnTrainer();
   wachHalten();
 });
@@ -622,6 +652,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') zwischenspeichern();
 });
 
+/** Erste Bestzeit gefahren? Dann gibt es das Goldtrikot. */
+async function goldPruefen() {
+  if (einstellungen.lies('goldFrei') || !hatBestzeit(await speicher.alleFahrten())) return;
+  einstellungen.setze({ goldFrei: true });
+  melde('Bestzeit! Das Goldtrikot wartet im Profil auf dich.', 'info', 9000);
+}
+
 /** Speichert eine Fahrt. Liefert { eintrag, vergleich } oder null, wenn sie zu kurz war. */
 async function speichern(f, demo) {
   if (f.proben.length < MIN_DAUER_SEK) {
@@ -638,6 +675,7 @@ async function speichern(f, demo) {
     ...werteAus({ proben: f.proben, art: f.art, lthr: einstellungen.lies('lthr'), programmEndeSek: f.programmEndeSek }),
   };
   eintrag.id = await speicher.speichereFahrt(eintrag, f.proben);
+  await goldPruefen().catch((e) => console.warn('Goldtrikot nicht geprüft', e)); // die Fahrt ist schon gespeichert
   navigator.storage?.persist?.(); // bittet Chrome, die Daten nicht von selbst zu löschen
   return { eintrag, vergleich: vergleichsfahrt(eintrag, await speicher.alleFahrten()) };
 }

@@ -17,6 +17,10 @@ export const STANDARD = {
   demoPuls: false,      // simulierter Pulsgurt, wenn kein echter verbunden ist
   welt3d: true,         // 3D-Landschaft beim Fahren
   welt: 'alpensee',     // zuletzt gewählte Welt, siehe welt/welten.js
+  look: { trikot: '#2fb98a', muster: 'uni', helm: '#f4f6f5', rahmen: '#e9edf0' }, // siehe look.js
+  goldFrei: false,      // Goldtrikot nach der ersten Bestzeit
+  stimmungSaat: null,   // mischt Tageszeit und Wetter, siehe welt/stimmung.js
+  stimmungNr: 0,
   trainerId: null,      // gemerkte Bluetooth-Geräte
   pulsId: null,
   planErledigt: {},     // abgehakte Einheiten, siehe plan.js
@@ -27,6 +31,7 @@ const WOCHE_MS = 7 * 24 * 3600 * 1000;
 export const TEST_ALLE_WOCHEN = 8;
 
 let werte = laden();
+if (werte.stimmungSaat === null) setze({ stimmungSaat: Math.floor(Math.random() * 1e6) });
 
 function laden() {
   try {

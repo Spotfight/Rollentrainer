@@ -237,6 +237,16 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 .schalter input { width: 26px; height: 26px; accent-color: var(--mint); }
 .hinweis { color: var(--orange); }
 
+#look-bild { position: sticky; top: 0; z-index: 1; display: block; width: 100%; height: clamp(130px, 40vh, 220px); border-radius: 14px; background: radial-gradient(circle at 50% 40%, #3b4d5c, #16202a 75%); }
+#look-bild[hidden] { display: none; }
+.look-zeile { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.look-zeile > span { width: 58px; flex: none; }
+.look-zeile > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.farbe { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; font-size: 0.9rem; background: radial-gradient(circle, var(--f) 0 14px, #8fa0ad 15px, transparent 16px); cursor: pointer; }
+.farbe.aktiv { box-shadow: inset 0 0 0 3px #7fd8b0; }
+.farbe.zu { opacity: 0.6; }
+@keyframes wackeln { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.wackelt { animation: wackeln 0.18s 3; color: #f0a35e; }
 #profil-formular .knopf { width: 100%; margin-top: 6px; }
 .feld { display: grid; grid-template-columns: 1fr 96px 48px; align-items: center; gap: 10px; min-height: 52px; }
 .feld input {

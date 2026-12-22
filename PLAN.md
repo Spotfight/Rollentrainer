@@ -35,6 +35,8 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - **Etappe 5 (erledigt, mit Demo geprüft, noch nicht am Handy und am echten Kickr):** drei Rundkurse, vor dem Start wählbar:
   Alpensee (6 km), Toskana (8 km), Küste (7 km), jeweils mit sechs bis sieben wechselnden Abschnitten, Startbogen,
   kleiner Karte und Rundenzeiten; dazu Brücken, Tunnel, andere Radler, Jogger, Zuschauer und Tiere (nur Optik);
+  Tageszeit und Wetter wechseln von selbst (jede Fahrt und jede Runde anders, bewusst ohne Auswahl);
+  Trikot, Helm und Rad sind im Profil wählbar, das Goldtrikot gibt es nach der ersten Bestzeit;
   die Kamera folgt der eigenen Figur auf dem Rad.
   Three.js liegt als Auszug im Projekt (`js/lib`) statt auf einem CDN, damit die App offline läuft.
   Reicht die Leistung nicht, sinkt erst die Auflösung, dann schaltet die App auf den gezeichneten Hintergrund.
@@ -78,6 +80,10 @@ js/welt/abschnitt.js    100-m-Stücke: Gelände, Straße, Bäume
 js/welt/formen.js       Werkzeuge für Formen, Wind und Schatten
 js/welt/bauwerke.js     Brücken, Tunnel, Wasserfall und das Gelände dazu
 js/welt/wesen.js        Modelle: Tiere, Menschen, Fahrzeuge, Boote, Ballone
+js/welt/stimmung.js     Tageszeit und Wetter: gemischter Stapel, Farben und Licht
+js/welt/wetter.js       Regen, Schneeflocken, Regenbogen
+js/look.js              Farben für Trikot, Helm und Rad, Goldtrikot
+js/ui/look.js           Profil-Bereich „Dein Look“ mit Vorschau
 js/welt/leben.js        Was sich bewegt: Verkehr, Jogger, Tiere, Vögel, Ferne
 js/welt/fahrer.js       Figur auf dem Rad, tritt in echter Trittfrequenz
 js/welt/welt.js         Kamera, Zeichnen, Qualitätsanpassung

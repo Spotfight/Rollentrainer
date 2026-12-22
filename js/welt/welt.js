@@ -4,24 +4,28 @@
 
 import * as T from '../lib/three.js';
 import { Abschnitt, baueVorrat, bodenFarben, LAENGE } from './abschnitt.js';
-import { baueFernland, baueHimmel, baueSee, SONNE } from './ferne.js';
+import { baueFernland, baueSee, maleHimmel, SONNE } from './ferne.js';
 import { Fahrer } from './fahrer.js';
 import { Leben } from './leben.js';
-import { ZEIT } from './formen.js';
-import { tunnelTiefe } from './bauwerke.js';
+import { DUNST, DUNST_MEHR, LICHT, NACHT, NASS, SCHNEE, ZEIT } from './formen.js';
+import { stimmungWerte, ueberblende } from './stimmung.js';
+import { Wetter } from './wetter.js';
+import { lichtMaterial } from './wesen.js';
+import { tunnelTiefe, unterDach } from './bauwerke.js';
 import { gueltigeWelt, kursVon, WELTEN } from './welten.js';
 
 const SICHT = 10;            // Abschnitte nach vorn
 const KAMERA_ABSTAND = 4.0;   // hinter dem Fahrer
 const KAMERA_HOEHE = 2.05;
 const SPUR = 1.5;            // rechte Fahrspur
+const WECHSEL_SEK = 25;      // so lange dauert der Übergang zur nächsten Stimmung
 const SPUR_UEBERHOLEN = 0.7;
 const MIN_BILD_MS = 14;      // höchstens ca. 60 Bilder pro Sekunde
 const PRUEF_MS = 2500;       // so oft wird die Geschwindigkeit bewertet
 const STUFEN = [1.5, 1.2, 1, 0.8, 0.65]; // Bildpunkte pro CSS-Punkt
 
 export class Welt {
-  /** quelle(): liefert { strecke, tempo, kadenz, welt }. onZuLangsam: Gerät schafft es nicht. */
+  /** quelle(): liefert { strecke, tempo, kadenz, welt, stimmung, farben }. onZuLangsam: Gerät schafft es nicht. */
   constructor(canvas, quelle, onZuLangsam) {
     this.canvas = canvas;
     this.quelle = quelle;
@@ -38,18 +42,113 @@ export class Welt {
 
     this.szene = new T.Scene();
     this.kamera = new T.PerspectiveCamera(58, 1, 0.3, 8000);
-    this.szene.add(new T.HemisphereLight('#dcebf5', '#7a7a55', 1.9));
-    const sonne = new T.DirectionalLight('#ffe9c8', 2.4);
-    sonne.position.copy(SONNE);
-    this.szene.add(sonne);
+    this.himmelslicht = new T.HemisphereLight('#ffffff', '#ffffff', 1);
+    this.sonne = new T.DirectionalLight('#ffffff', 1);
+    this.sonne.position.copy(SONNE);
+    this.szene.add(this.himmelslicht, this.sonne);
+    this.wetter = new Wetter();
+    this.szene.add(this.wetter.gruppe);
 
     this.vorrat = baueVorrat();
-    this.fahrer = new Fahrer();
-    this.szene.add(this.fahrer.gruppe);
+    this._zieheAn(this.quelle().farben);
     this.abschnitte = new Map();
     this.neigung = 0;
     this.spur = SPUR;
     this._wechsle(this.quelle().welt);
+  }
+
+  /** Figur in den gewählten Farben. */
+  _zieheAn(farben) {
+    if (this.fahrer) {
+      this.szene.remove(this.fahrer.gruppe);
+      this.fahrer.entsorge();
+    }
+    this.farben = farben;
+    this.fahrer = new Fahrer(farben);
+    this.szene.add(this.fahrer.gruppe);
+  }
+
+  /** Neue Tageszeit und neues Wetter, sofort oder als langer Übergang. */
+  _stimme(name, sofort) {
+    this.stimmung = name;
+    const { himmel, werte } = stimmungWerte(this.ort.welt, name);
+    const maler = maleHimmel(himmel);
+    if (!sofort) {
+      this._maler = { maler, werte }; // in kleinen Stücken, siehe _blende
+      return;
+    }
+    this._maler = null;
+    let r;
+    do r = maler.next(); while (!r.done);
+    this._zeigeHimmel(r.value, werte, true);
+  }
+
+  _zeigeHimmel(neu, werte, sofort) {
+    this._himmelWeg(this.himmelAlt);
+    this.himmelAlt = null;
+    if (sofort) this._himmelWeg(this.himmel);
+    else {
+      this.himmelAlt = this.himmel;
+      this.himmelAlt.renderOrder = -11;
+      this.himmelAlt.material.opacity = 1;
+    }
+    this.himmel = neu;
+    this.szene.add(this.himmel);
+    this._von = sofort ? werte : this.werte;
+    this._nach = werte;
+    this._anteil = sofort ? 1 : 0;
+    this._setzeWerte(sofort ? werte : this.werte);
+    this.himmel.material.opacity = this._anteil;
+  }
+
+  _himmelWeg(h) {
+    if (!h) return;
+    this.szene.remove(h);
+    h.geometry.dispose();
+    h.material.map.dispose();
+    h.material.dispose();
+  }
+
+  _blende(dt) {
+    if (this._maler) {
+      const r = this._maler.maler.next();
+      if (!r.done) return;
+      const { werte } = this._maler;
+      this._maler = null;
+      this._zeigeHimmel(r.value, werte, false);
+    }
+    if (this._anteil >= 1) return;
+    this._anteil = Math.min(1, this._anteil + dt / WECHSEL_SEK);
+    this.himmel.material.opacity = this._anteil;
+    this._setzeWerte(ueberblende(this._von, this._nach, this._anteil));
+    if (this._anteil < 1) return;
+    this._himmelWeg(this.himmelAlt);
+    this.himmelAlt = null;
+  }
+
+  _setzeWerte(w) {
+    this.werte = w;
+    const farbe = (ziel, [r, g, b]) => ziel.setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace);
+    farbe(this.sonne.color, w.sonne);
+    this.sonne.intensity = w.sonnenKraft;
+    farbe(this.himmelslicht.color, w.oben);
+    farbe(this.himmelslicht.groundColor, w.unten);
+    this.himmelslicht.intensity = w.kraft;
+    farbe(DUNST.value, w.dunst);
+    this.szene.fog.color.copy(DUNST.value);
+    this.szene.fog.near = w.nah;
+    this.szene.fog.far = Math.min(w.fern, SICHT * LAENGE);
+    LICHT.value.setRGB(...w.licht);
+    DUNST_MEHR.value = w.dunstMehr;
+    SCHNEE.value = w.schnee;
+    NASS.value = w.nass;
+    NACHT.value = w.nacht;
+    const schein = lichtMaterial();
+    schein.visible = w.nacht > 0.02;
+    schein.opacity = w.nacht * 0.75;
+    this.vorrat.fleck.opacity = 0.8 * w.schatten;
+    if (this.see) this.see.material.uniforms.glitzern.value = w.schatten;
+    this.leben.trueb = w.dunstMehr > 0.4;
   }
 
   /** Andere Welt: Altes freigeben, Himmel, Fernland und Wasser neu bauen. */
@@ -60,7 +159,7 @@ export class Welt {
       a.entsorge();
     }
     this.abschnitte.clear();
-    for (const teil of [this.himmel, this.fernland, this.see]) {
+    for (const teil of [this.fernland, this.see]) {
       if (!teil) continue;
       this.szene.remove(teil);
       teil.traverse((o) => {
@@ -77,13 +176,13 @@ export class Welt {
     this.kurs = kursVon(id);
     this.ort = { id, welt, kurs: this.kurs, farben: bodenFarben(welt) };
     this.szene.fog = new T.Fog(welt.dunst, 120, SICHT * LAENGE);
-    this.himmel = baueHimmel(welt.himmel);
     this.fernland = baueFernland(welt, this.kurs);
     this.see = welt.wasser ? baueSee(welt) : null;
-    this.szene.add(this.himmel, this.fernland);
+    this.szene.add(this.fernland);
     if (this.see) this.szene.add(this.see);
     this.leben = new Leben(this.ort);
     this.szene.add(this.leben.gruppe);
+    this._stimme(this.quelle().stimmung, true);
     this.wunsch = wunsch;
     this.s = this.quelle().strecke;
   }
@@ -144,8 +243,12 @@ export class Welt {
     this._groesse();
 
     // Weich fahren und dabei an der echten Strecke bleiben.
-    const { strecke, tempo, kadenz, welt } = this.quelle();
+    const { strecke, tempo, kadenz, welt, stimmung, farben } = this.quelle();
     if (welt !== this.wunsch) this._wechsle(welt);
+    if (farben !== this.farben) this._zieheAn(farben);
+    // Vor dem Losfahren gleich, unterwegs fließend
+    if (stimmung !== this.stimmung) this._stimme(stimmung, strecke < 5 || Math.abs(strecke - this.s) > 60);
+    this._blende(dt);
     const { kurs } = this;
     const fehler = strecke - this.s;
     this.s = Math.abs(fehler) > 60 ? strecke : Math.max(0, this.s + tempo * dt + fehler * Math.min(1, dt * 1.2));
@@ -183,11 +286,12 @@ export class Welt {
     this.fahrer.bewege(dt, tempo, kadenz, this.neigung - schwenk * 0.12);
     this.fahrer.setzeLicht(1 - 0.5 * tunnelTiefe(this.ort, f));
     this.leben.gruppe.position.set(-kx, 0, -kz);
+    this._dach = (this._dach ?? 1) + ((unterDach(this.ort, s) ? 0 : 1) - (this._dach ?? 1)) * Math.min(1, dt * 5);
+    this.wetter.bewege(this.werte, kx, kz, this._dach);
 
     this.fernland.position.set(kurs.mitte.x - kx, 0, kurs.mitte.z - kz);
     if (this.see) {
       const u = this.see.material.uniforms;
-      u.zeit.value += dt;
       u.versatz.value.set(kx, 0, kz);
     }
 

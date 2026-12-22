@@ -1,7 +1,7 @@
 // Brücken, Tunnel, Wasserfall. Das Gelände macht dafür Platz: siehe talTiefe/felsHoehe.
 
 import * as T from '../lib/three.js';
-import { flaeche, kiste, stab, verschmelze, ZEIT } from './formen.js';
+import { DUNST, flaeche, kiste, LICHT, stab, verschmelze, ZEIT } from './formen.js';
 import { stufe, rauschen } from './zufall.js';
 
 export const SEE_HOEHE = -3;
@@ -55,33 +55,39 @@ export function tunnelTiefe(ort, s) {
   return (ort.welt.tunnel ?? []).reduce((a, t) => Math.max(a, 1 - stufe(t.halb - 8, t.halb + 1, Math.abs(l - t.bei))), 0);
 }
 
+/** Unter einem Dach (Tunnel oder Holzbrücke)? Dort fällt kein Regen. */
+export function unterDach(ort, s) {
+  const l = ((s % ort.kurs.laenge) + ort.kurs.laenge) % ort.kurs.laenge;
+  return (ort.welt.bruecken ?? []).some((b) => b.art === 'holz' && Math.abs(l - b.bei) < b.halb + 13) || tunnelTiefe(ort, s) > 0.85;
+}
+
 export function baueMaterialien() {
   const wasserfall = new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide,
-    uniforms: { zeit: ZEIT },
+    uniforms: { zeit: ZEIT, licht: LICHT },
     vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform float zeit; varying vec2 u;
+      uniform float zeit; uniform vec3 licht; varying vec2 u;
       float z(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9, 78.2))) * 43758.5); }
       float r(vec2 p) { vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(z(p), z(p + vec2(1, 0)), f.x), mix(z(p + vec2(0, 1)), z(p + vec2(1, 1)), f.x), f.y); }
       void main() {
         float n = r(vec2(u.x * 14.0, u.y * 0.35 + zeit * 2.2)) * 0.6 + r(vec2(u.x * 31.0, u.y * 0.8 + zeit * 3.4)) * 0.4;
         float rand = smoothstep(0.0, 0.22, u.x) * smoothstep(1.0, 0.78, u.x);
-        gl_FragColor = vec4(mix(vec3(0.62, 0.76, 0.83), vec3(1.0), smoothstep(0.3, 0.7, n)), rand * (0.55 + n * 0.45));
+        gl_FragColor = vec4(mix(vec3(0.62, 0.76, 0.83), vec3(1.0), smoothstep(0.3, 0.7, n)) * min(licht * 1.4, 1.0), rand * (0.55 + n * 0.45));
       }`,
   });
   const fluss = new T.ShaderMaterial({
-    uniforms: { zeit: ZEIT, himmel: { value: new T.Color('#c9d6d2') } },
+    uniforms: { zeit: ZEIT, himmel: DUNST, licht: LICHT },
     vertexShader: 'varying vec3 ort; varying vec2 u; void main() { u = uv; vec4 w = modelMatrix * vec4(position, 1.0); ort = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `
-      uniform float zeit; uniform vec3 himmel; varying vec3 ort; varying vec2 u;
+      uniform float zeit; uniform vec3 himmel, licht; varying vec3 ort; varying vec2 u;
       void main() {
         vec2 g = vec2(cos(u.x * 0.9 + u.y * 1.7 + zeit * 1.7 + sin(u.y * 0.4) * 2.0) + cos(u.x * 2.1 - u.y * 2.6 + zeit * 2.9) * 0.5, cos(u.y * 1.3 + sin(u.x * 0.23) * 3.0 - zeit));
         g *= 1.0 - smoothstep(25.0, 110.0, distance(cameraPosition, ort)) * 0.9;
         vec3 n = normalize(vec3(g.x * 0.07, 1.0, g.y * 0.07));
         float f = pow(1.0 - max(0.0, dot(normalize(cameraPosition - ort), n)), 2.2);
-        gl_FragColor = vec4(mix(vec3(0.07, 0.21, 0.18), himmel, clamp(f, 0.0, 0.55)), 1.0);
+        gl_FragColor = vec4(mix(vec3(0.07, 0.21, 0.18) * licht, himmel, clamp(f, 0.0, 0.38)), 1.0);
         #include <colorspace_fragment>
       }`,
   });

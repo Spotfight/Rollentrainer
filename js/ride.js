@@ -6,14 +6,16 @@ import { geraete } from './devices.js';
 import * as einstellungen from './settings.js';
 import { rolleWeiter, KONSTANTEN } from './physics.js';
 import { gueltigeWelt, kursVon } from './welt/welten.js';
+import { stimmungBei } from './welt/stimmung.js';
 
 // zielDauerSek und pulsZielVon/-Bis dürfen null sein (z. B. beim Rampentest).
 export class Fahrt extends Emitter {
-  constructor({ name, zielDauerSek, pulsZielVon, pulsZielBis, art = 'frei', welt = einstellungen.lies('welt') }) {
+  constructor({ name, zielDauerSek, pulsZielVon, pulsZielBis, art = 'frei', welt = einstellungen.lies('welt'), stimmungNr = einstellungen.lies('stimmungNr') }) {
     super();
     this.name = name;
     this.art = art;             // 'frei' | 'grundlage' | 'intervalle' | 'test'
     this.welt = gueltigeWelt(welt);
+    this.stimmungNr = stimmungNr; // die der ersten Runde
     this.startDatum = null;
     this.programmEndeSek = null; // ab hier frei weitergefahren
     this._letzteSek = 0;
@@ -48,8 +50,8 @@ export class Fahrt extends Emitter {
 
   /** Stand zum Zwischenspeichern; wiederherstellen() ist das Gegenstück. */
   zustand() {
-    const { name, art, welt, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben } = this;
-    return { name, art, welt, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben };
+    const { name, art, welt, stimmungNr, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben } = this;
+    return { name, art, welt, stimmungNr, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben };
   }
 
   static aus(stand) {
@@ -64,6 +66,10 @@ export class Fahrt extends Emitter {
 
   /** Rundkurs der gewählten Welt. */
   get kurs() { return kursVon(this.welt); }
+
+  /** Nummer und Name der Stimmung; jede Runde kommt die nächste. */
+  get stimmungJetzt() { return this.stimmungNr + this.kurs.runde(this.strecke) - 1; }
+  get stimmung() { return stimmungBei(this.welt, this.stimmungJetzt, einstellungen.lies('stimmungSaat')); }
 
   /** Aktuelle Steigung in %, im ERG-Modus immer 0. */
   get steigung() { return this.mitSteigung ? this.kurs.steigung(this.strecke) : 0; }

@@ -5,10 +5,17 @@ import * as T from '../lib/three.js';
 import { rauschen, wolkig, stufe } from './zufall.js';
 
 import { SEE_HOEHE } from './bauwerke.js';
+import { DUNST, DUNST_MEHR, LICHT, SCHNEE, ZEIT } from './formen.js';
 export const SONNE = new T.Vector3(-0.8, 0.5, 0.22).normalize();
 
-/** Himmel als einmal gemaltes Bild; unten gespiegelt, damit der See ihn zeigt. */
-export function baueHimmel({ oben, mitte, unten, wolken }) {
+const eine = (liste) => liste[Math.floor(Math.random() * liste.length)];
+
+/**
+ * Himmel als einmal gemaltes Bild; unten gespiegelt, damit der See ihn zeigt.
+ * Malt in kleinen Stücken (Generator), damit es während der Fahrt nicht ruckelt.
+ */
+export function* maleHimmel({ oben, mitte, unten, wolken, wolkenFarbe, sonnenHoehe, schein: scheinFarbe, scheinKraft, nacht }) {
+  const sonne = new T.Vector3(SONNE.x, sonnenHoehe, SONNE.z).normalize();
   const B = 1024;
   const H = 256;
   const c = document.createElement('canvas');
@@ -17,6 +24,7 @@ export function baueHimmel({ oben, mitte, unten, wolken }) {
   const ctx = c.getContext('2d');
   const bild = ctx.createImageData(B, H);
   for (let y = 0; y < H; y++) {
+    if (y % 4 === 3) yield;
     const hoch = 1 - y / (H - 1); // 1 = Zenit, 0 = Horizont
     for (let x = 0; x < B; x++) {
       const w = (x / B) * Math.PI * 2;
@@ -29,18 +37,25 @@ export function baueHimmel({ oben, mitte, unten, wolken }) {
       const wolke = stufe(0.5, 0.74, n) * stufe(0.05, 0.2, hoch) * (1 - stufe(0.55, 0.95, hoch)) * wolken;
       // Schein um die Sonne
       const el = (hoch * Math.PI) / 2;
-      const nah = Math.max(0, Math.cos(el) * Math.sin(w) * SONNE.x - Math.cos(el) * Math.cos(w) * SONNE.z + Math.sin(el) * SONNE.y);
-      const schein = nah ** 12 * 0.45 + nah ** 350 * 0.9;
+      const nah = Math.max(0, Math.cos(el) * Math.sin(w) * sonne.x - Math.cos(el) * Math.cos(w) * sonne.z + Math.sin(el) * sonne.y);
+      const schein = (nacht ? nah ** 60 * 0.16 + (nah > 0.9992 ? 1 : 0) : nah ** 12 * 0.45 + nah ** 350 * 0.9) * scheinKraft;
       const i = (y * B + x) * 4;
       for (let k = 0; k < 3; k++) {
         const f = a[k] + (b[k] - a[k]) * t;
-        const mitWolke = f + ([250, 248, 244][k] - f) * wolke;
-        bild.data[i + k] = mitWolke + ([255, 240, 210][k] - mitWolke) * Math.min(1, schein);
+        const mitWolke = f + (wolkenFarbe[k] - f) * wolke;
+        bild.data[i + k] = mitWolke + (scheinFarbe[k] - mitWolke) * Math.min(1, schein);
       }
       bild.data[i + 3] = 255;
     }
   }
   ctx.putImageData(bild, 0, 0);
+  if (nacht) {
+    for (let i = 0; i < 750 * scheinKraft; i++) {
+      const hoch = Math.random() ** 0.8;
+      ctx.fillStyle = `rgba(${eine([255, 215, 240])},${eine([235, 245, 255])},255,${0.25 + Math.random() ** 3 * 0.75})`;
+      ctx.fillRect(Math.random() * B, (1 - hoch) * H * 0.93, 0.7 + Math.random() * 0.5, 0.7 + Math.random() * 0.5);
+    }
+  }
   const karte = new T.CanvasTexture(c);
   karte.colorSpace = T.SRGBColorSpace;
   karte.wrapS = T.RepeatWrapping;
@@ -55,7 +70,7 @@ export function baueHimmel({ oben, mitte, unten, wolken }) {
     const u = uv.getX(i);
     uv.setX(i, u - 0.25);
   }
-  const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: karte, side: T.BackSide, fog: false, depthWrite: false }));
+  const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: karte, side: T.BackSide, fog: false, transparent: true, depthWrite: false }));
   m.renderOrder = -10;
   return m;
 }
@@ -188,16 +203,18 @@ export function baueFernland(welt, kurs) {
   // Dunst: unten dicht, Gipfel klar.
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { dunst: { value: F(welt.dunst) }, hoch: { value: welt.dunstHoehe } },
+    uniforms: { dunst: DUNST, licht: LICHT, schnee: SCHNEE, dunstMehr: DUNST_MEHR, hoch: { value: welt.dunstHoehe } },
     vertexShader: `
-      attribute vec3 farbe; attribute float quer; varying float vQuer; varying float vWeit; uniform vec3 dunst; uniform float hoch; varying vec3 ton;
+      attribute vec3 farbe; attribute float quer; varying float vQuer; varying float vWeit; uniform vec3 dunst, licht; uniform float hoch, schnee, dunstMehr; varying vec3 ton;
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
         float weit = distance(w.xyz, cameraPosition);
         vQuer = quer; vWeit = weit;
         float d = 0.86 * (1.0 - smoothstep(10.0, hoch, position.y)) * smoothstep(150.0, 1100.0, weit)
                 + 0.30 * smoothstep(900.0, 5500.0, weit);
-        ton = mix(farbe, dunst, min(d, 0.92));
+        d = max(min(d, 0.92), dunstMehr * smoothstep(60.0, mix(1100.0, 330.0, dunstMehr), weit));
+        vec3 f = mix(farbe, vec3(0.87, 0.91, 0.96) * (0.55 + 0.6 * farbe.g), schnee * 0.8 * step(-2.5, position.y));
+        ton = mix(f * licht, dunst, d);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `
@@ -227,10 +244,13 @@ export function baueSee(welt) {
   const material = new T.ShaderMaterial({
     transparent: true,
     uniforms: {
-      zeit: { value: 0 },
+      zeit: ZEIT,
+      licht: LICHT,
+      glitzern: { value: 1 },
+      dunstMehr: DUNST_MEHR,
       versatz: { value: new T.Vector3() }, // Kameraort, damit die Wellen liegen bleiben
       sonne: { value: SONNE },
-      dunst: { value: new T.Color(welt.dunst) },
+      dunst: DUNST,
       farbeTief: { value: new T.Vector3(...welt.see.tief) },
       farbeNah: { value: new T.Vector3(...welt.see.nah) },
     },
@@ -243,7 +263,7 @@ export function baueSee(welt) {
       }`,
     fragmentShader: `
       precision highp float;
-      uniform float zeit; uniform vec3 versatz, sonne, dunst, farbeTief, farbeNah;
+      uniform float zeit, glitzern, dunstMehr; uniform vec3 versatz, sonne, dunst, licht, farbeTief, farbeNah;
       varying vec3 ort;
       void main() {
         vec2 p = ort.xz + versatz.xz;
@@ -258,12 +278,13 @@ export function baueSee(welt) {
         vec3 n = normalize(vec3(g.x * 0.022 * nah, 1.0, g.y * 0.022 * nah));
         vec3 blick = normalize(ort - cameraPosition);
         float fresnel = pow(1.0 - max(0.0, dot(-blick, n)), 4.0);
-        vec3 tief = mix(farbeTief, farbeNah, nah);
-        float glanz = pow(max(0.0, dot(reflect(blick, n), sonne)), 180.0) * 0.9;
+        vec3 tief = mix(farbeTief, farbeNah, nah) * licht;
+        float glanz = pow(max(0.0, dot(reflect(blick, n), sonne)), 180.0) * 0.9 * glitzern;
         // Zarte Streifen von Wind auf dem fernen Wasser
         float wind = smoothstep(0.55, 1.0, sin(p.y * 0.011 + sin(p.x * 0.006) * 2.0)) * (1.0 - nah) * 0.10;
         float deck = clamp(1.0 - fresnel * 0.95 + wind, 0.16, 0.95);
         vec3 farbe = mix(tief, dunst, smoothstep(700.0, 2300.0, weit) * 0.25 + wind) + glanz;
+        farbe = mix(farbe, dunst, dunstMehr * smoothstep(60.0, mix(1100.0, 330.0, dunstMehr), weit));
         gl_FragColor = vec4(farbe, clamp(deck + glanz, 0.0, 1.0));
         #include <colorspace_fragment>
       }`,

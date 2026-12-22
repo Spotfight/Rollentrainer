@@ -2,8 +2,8 @@
 // treten. Maße in Metern; vorn ist −z, der Nullpunkt liegt am Boden unter dem Rad.
 
 import * as T from '../lib/three.js';
-import { buendle } from './formen.js';
-import { schatten } from './wesen.js';
+import { buendle, leuchtend } from './formen.js';
+import { scheinwerfer, schatten } from './wesen.js';
 
 const RAD = 0.34;
 const TRETLAGER = [0.28, 0.1];   // Höhe y, Lage z
@@ -17,7 +17,7 @@ const GRIFF = [1.0, -0.5];
 const FARBEN = {
   trikot: '#2fb98a', trikotDunkel: '#1d7d62', hose: '#1b222b', haut: '#d9a27e',
   helm: '#f4f6f5', helmStreifen: '#2fb98a', rahmen: '#e9edf0', reifen: '#1a1d20',
-  metall: '#9aa4ac', schuh: '#f1f3f2', socke: '#ffffff', band: '#20262c', licht: '#ff3524', brille: '#22303a',
+  metall: '#9aa4ac', schuh: '#f1f3f2', socke: '#ffffff', band: '#20262c', licht: '#ff3524', musterFarbe: '#f7f8f6', brille: '#22303a',
 };
 
 const OBEN = new T.Vector3(0, 1, 0);
@@ -37,14 +37,15 @@ export const TEAMS = [
 export class Fahrer {
   constructor(farben = {}) {
     this.farben = { ...FARBEN, ...farben };
-    this.material = new T.MeshLambertMaterial({ vertexColors: true });
+    this.material = leuchtend(new T.MeshLambertMaterial({ vertexColors: true }));
     this.gruppe = new T.Group();
     this.neigbar = new T.Group(); // alles, was sich in die Kurve legt
     this.gruppe.add(this.neigbar);
     this._materialien = {};
     this._winkel = 0;
     this._richtung = new T.Vector3();
-    this.gruppe.add(schatten(0.84, 1.96));
+    this.scheinwerfer = [scheinwerfer(), scheinwerfer(6.5, 26)]; // nur nachts sichtbar
+    this.gruppe.add(schatten(0.84, 1.96), ...this.scheinwerfer);
     this._rad();
     this._koerper();
     this._fasseZusammen();
@@ -161,6 +162,29 @@ export class Fahrer {
     this._kugel(0.152, 'trikot', ruecken, o).scale.set(1.16, 1, 1);
     this._kugel(0.155, 'hose', becken, o).scale.set(1.12, 0.9, 1.05);
     this._kugel(0.13, 'trikot', nacken, o).scale.set(1.5, 0.85, 0.95);
+    // Muster: Ringe oder Punkte rund um den Rumpf
+    const { muster } = this.farben;
+    if (muster === 'streifen') {
+      for (const [a, b, von, breit] of [[becken, ruecken, 0.62, 1.08], [ruecken, nacken, 0.22, 1.2]]) {
+        const ring = this._stab(0.157, 0.157, 'musterFarbe', o, 16);
+        this._spanne(ring, a.clone().lerp(b, von), a.clone().lerp(b, von + 0.2));
+        ring.scale.x = breit * 1.0;
+      }
+    }
+    if (muster === 'punkte') {
+      const achse = new T.Vector3();
+      const hinten = new T.Vector3();
+      [[becken, ruecken, 0.153, 1.08, [0.3, 0.62, 0.94]], [ruecken, nacken, 0.148, 1.22, [0.3, 0.62, 0.94]]].forEach(([a, b, r, breit, reihen], teil) => reihen.forEach((t, k) => {
+        achse.subVectors(b, a).normalize();
+        hinten.set(0, -achse.z, achse.y); // senkrecht zum Rücken
+        for (let i = 0; i < 7; i++) {
+          const w = ((i + ((k + teil) % 2) / 2) / 7) * Math.PI * 2;
+          const p = a.clone().lerp(b, t).addScaledVector(hinten, Math.cos(w) * r);
+          p.x += Math.sin(w) * r * breit;
+          this._kugel(0.029, 'musterFarbe', p, o);
+        }
+      }));
+    }
     // Streifen und Trikottaschen: So wirkt der Rücken von hinten nicht leer.
     const taschen = this._netz(new T.BoxGeometry(0.21, 0.11, 0.035), 'trikotDunkel', o);
     taschen.position.set(0, 1.17, 0.285);
@@ -225,6 +249,11 @@ export class Fahrer {
     this.raeder.forEach((r) => fest(r));
     fest(this.oberkoerper);
     fest(this.neigbar, this.oberkoerper, ...this.raeder, ...this.kurbeln, ...this.beine.flatMap((b) => [b.oben, b.unten, b.schuh]));
+  }
+
+  entsorge() {
+    this.neigbar.traverse((o) => o.geometry?.dispose());
+    this.material.dispose();
   }
 
   /** Helligkeit, z. B. im Tunnel. */

@@ -4,7 +4,7 @@
 // neueste Version (wichtig, solange wir viel ändern). Ohne Internet wird die
 // zuletzt gespeicherte Version genommen. Schriften kommen aus dem Speicher.
 
-const SPEICHER = 'rollentrainer-v10';
+const SPEICHER = 'rollentrainer-v11';
 
 const DATEIEN = [
   './',
@@ -39,6 +39,8 @@ const DATEIEN = [
   './js/welt/bauwerke.js',
   './js/welt/wesen.js',
   './js/welt/leben.js',
+  './js/welt/stimmung.js',
+  './js/welt/wetter.js',
   './js/welt/welt.js',
   './js/ble/common.js',
   './js/ble/ftms.js',
@@ -50,6 +52,8 @@ const DATEIEN = [
   './js/ui/hr-chart.js',
   './js/ui/diagramm.js',
   './js/ui/verlauf.js',
+  './js/ui/look.js',
+  './js/look.js',
 ];
 
 self.addEventListener('install', (e) => {

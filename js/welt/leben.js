@@ -20,6 +20,7 @@ export class Leben {
     this.ort = ort;
     this.gruppe = new T.Group();
     this.zeit = 0;
+    this.trueb = false;      // Nebel/Regen: Großes in der Ferne ausblenden
     this.sparsam = false;    // auf langsamen Geräten weniger los
     this.ausweichen = false; // true: Der eigene Fahrer schert zum Überholen aus
     this.begegnungen = [];
@@ -487,7 +488,8 @@ export class Leben {
     this.zeit += dt;
     this._bewegeVerkehr(dt, s, tempo);
     this._bewegeVoegel(dt, s);
-    this.ferne.forEach((f) => f(this.zeit));
+    this._eigene.forEach((o) => { o.visible = !this.trueb; });
+    if (!this.trueb) this.ferne.forEach((f) => f(this.zeit));
     this._naechste ??= s + 15;
     if (s >= this._naechste && this.begegnungen.length < 3) {
       this._naechste = s + zufall(140, 300);

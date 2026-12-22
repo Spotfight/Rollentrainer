@@ -139,6 +139,13 @@
         <button class="knopf knopf-akzent" type="submit">Speichern</button>
       </form>
 
+      <div class="panel look-panel">
+        <h2>Dein Look</h2>
+        <canvas id="look-bild" aria-label="Vorschau deiner Figur"></canvas>
+        <div id="look-wahl"></div>
+        <p class="neben" id="look-text"></p>
+      </div>
+
       <div class="panel">
         <h2>Zonen</h2>
         <div class="zonen-tabellen">
@@ -181,7 +188,7 @@
           <input type="checkbox" id="schalter-welt">
           <span>3D-Landschaft beim Fahren</span>
         </label>
-        <p class="neben">Ausschalten, falls es ruckelt oder der Akku zu schnell leer wird.</p>
+        <p class="neben">Tageszeit und Wetter wechseln von selbst. Ausschalten, falls es ruckelt oder der Akku zu schnell leer wird.</p>
         <h2 class="abstand-oben">Demo-Modus</h2>
         <label class="schalter">
           <input type="checkbox" id="demo-trainer">
