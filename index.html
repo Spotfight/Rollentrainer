@@ -93,6 +93,7 @@
     </header>
     <div class="verlauf-raster">
       <div class="panel detail-werte">
+        <p class="neben" id="detail-welt"></p>
         <label class="vergleich-zeile"><span class="neben">Vergleichen mit</span><select id="vergleich-wahl"></select></label>
         <table id="vergleich-tabelle"></table>
       </div>
@@ -208,6 +209,7 @@
 
     <div class="fahrt-mitte">
       <!-- Links: Puls -->
+      <div class="links-spalte">
       <div class="panel puls-panel">
         <div class="klein">Herzfrequenz</div>
         <div class="puls-zahl"><span id="puls-wert">--</span><small>bpm</small></div>
@@ -216,6 +218,11 @@
         </div>
         <div class="neben" id="zielbereich-text">&nbsp;</div>
         <div class="warnung" id="puls-warnung" hidden>Kein Pulssignal</div>
+      </div>
+      <div class="panel karte">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><path id="karte-weg"/><circle id="karte-start" r="4"/><circle id="karte-ich" r="7"/></svg>
+          <div><b id="karte-ort"></b><span id="karte-runde"></span><span id="karte-rest"></span></div>
+        </div>
       </div>
 
       <!-- Rechts: Modus + Pulsverlauf -->
@@ -269,6 +276,7 @@
           <b id="dauer-wert">45 Min</b>
           <button class="knopf" data-dauer="5" aria-label="5 Minuten länger">+</button>
         </div>
+        <div class="welt-wahl" id="welt-wahl" role="group" aria-label="Welt"></div>
         <div class="dialog-knoepfe">
           <button class="knopf" data-aktion="zurueck">Abbrechen</button>
           <button class="knopf" data-aktion="demo-an" id="knopf-demo-an">Mit Demo fahren</button>

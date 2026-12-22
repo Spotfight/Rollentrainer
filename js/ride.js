@@ -5,14 +5,15 @@ import { Emitter } from './events.js';
 import { geraete } from './devices.js';
 import * as einstellungen from './settings.js';
 import { rolleWeiter, KONSTANTEN } from './physics.js';
-import { steigungBei } from './welt/strecke.js';
+import { gueltigeWelt, kursVon } from './welt/welten.js';
 
 // zielDauerSek und pulsZielVon/-Bis dürfen null sein (z. B. beim Rampentest).
 export class Fahrt extends Emitter {
-  constructor({ name, zielDauerSek, pulsZielVon, pulsZielBis, art = 'frei' }) {
+  constructor({ name, zielDauerSek, pulsZielVon, pulsZielBis, art = 'frei', welt = einstellungen.lies('welt') }) {
     super();
     this.name = name;
     this.art = art;             // 'frei' | 'grundlage' | 'intervalle' | 'test'
+    this.welt = gueltigeWelt(welt);
     this.startDatum = null;
     this.programmEndeSek = null; // ab hier frei weitergefahren
     this._letzteSek = 0;
@@ -47,8 +48,8 @@ export class Fahrt extends Emitter {
 
   /** Stand zum Zwischenspeichern; wiederherstellen() ist das Gegenstück. */
   zustand() {
-    const { name, art, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben } = this;
-    return { name, art, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben };
+    const { name, art, welt, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben } = this;
+    return { name, art, welt, zielDauerSek, pulsZielVon, pulsZielBis, startDatum, programmEndeSek, strecke, proben };
   }
 
   static aus(stand) {
@@ -61,8 +62,11 @@ export class Fahrt extends Emitter {
     return f;
   }
 
+  /** Rundkurs der gewählten Welt. */
+  get kurs() { return kursVon(this.welt); }
+
   /** Aktuelle Steigung in %, im ERG-Modus immer 0. */
-  get steigung() { return this.mitSteigung ? steigungBei(this.strecke) : 0; }
+  get steigung() { return this.mitSteigung ? this.kurs.steigung(this.strecke) : 0; }
 
   /** Strecke zwischen zwei Sekunden weitergedacht, für eine flüssige 3D-Fahrt. */
   get streckeJetzt() {

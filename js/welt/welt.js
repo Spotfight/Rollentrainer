@@ -1,15 +1,14 @@
-// 3D-Welt "Alpensee": hält Abschnitte rund um die Kamera bereit und zeichnet.
+// 3D-Welt: hält Abschnitte rund um die Kamera bereit und zeichnet.
 // Die Kamera bleibt immer nahe am Nullpunkt, die Welt zieht vorbei. So bleibt
 // das Bild auch nach vielen Kilometern ruhig.
 
 import * as T from '../lib/three.js';
-import { Abschnitt, baueVorrat, LAENGE } from './abschnitt.js';
-import { baueBerge, baueHimmel, baueSee, DUNST, SONNE } from './ferne.js';
+import { Abschnitt, baueVorrat, bodenFarben, LAENGE } from './abschnitt.js';
+import { baueFernland, baueHimmel, baueSee, SONNE } from './ferne.js';
 import { Fahrer } from './fahrer.js';
-import { hoeheBei, lageBei, richtungBei, steigungBei } from './strecke.js';
+import { gueltigeWelt, kursVon, WELTEN } from './welten.js';
 
 const SICHT = 10;            // Abschnitte nach vorn
-const VORLAUF = 10;           // die Straße beginnt etwas hinter dem Start
 const KAMERA_ABSTAND = 4.0;   // hinter dem Fahrer
 const KAMERA_HOEHE = 2.05;
 const SPUR = 1.5;            // rechte Fahrspur
@@ -18,7 +17,7 @@ const PRUEF_MS = 2500;       // so oft wird die Geschwindigkeit bewertet
 const STUFEN = [1.5, 1.2, 1, 0.8, 0.65]; // Bildpunkte pro CSS-Punkt
 
 export class Welt {
-  /** quelle(): liefert { strecke, tempo, kadenz }. onZuLangsam: Gerät schafft es nicht. */
+  /** quelle(): liefert { strecke, tempo, kadenz, welt }. onZuLangsam: Gerät schafft es nicht. */
   constructor(canvas, quelle, onZuLangsam) {
     this.canvas = canvas;
     this.quelle = quelle;
@@ -34,23 +33,48 @@ export class Welt {
     });
 
     this.szene = new T.Scene();
-    this.szene.fog = new T.Fog(DUNST, 120, SICHT * LAENGE);
     this.kamera = new T.PerspectiveCamera(58, 1, 0.3, 8000);
     this.szene.add(new T.HemisphereLight('#dcebf5', '#7a7a55', 1.9));
     const sonne = new T.DirectionalLight('#ffe9c8', 2.4);
     sonne.position.copy(SONNE);
     this.szene.add(sonne);
 
-    this.himmel = baueHimmel();
-    this.berge = baueBerge();
-    this.see = baueSee();
-    this.szene.add(this.himmel, this.berge, this.see);
     this.vorrat = baueVorrat();
     this.fahrer = new Fahrer();
     this.szene.add(this.fahrer.gruppe);
     this.abschnitte = new Map();
-    this.s = this.quelle().strecke;
     this.neigung = 0;
+    this._wechsle(this.quelle().welt);
+  }
+
+  /** Andere Welt: Altes freigeben, Himmel, Fernland und Wasser neu bauen. */
+  _wechsle(wunsch) {
+    const id = gueltigeWelt(wunsch);
+    for (const a of this.abschnitte.values()) {
+      this.szene.remove(a.gruppe);
+      a.entsorge();
+    }
+    this.abschnitte.clear();
+    for (const teil of [this.himmel, this.fernland, this.see]) {
+      if (!teil) continue;
+      this.szene.remove(teil);
+      teil.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.map?.dispose();
+        o.material?.dispose();
+      });
+    }
+    const welt = WELTEN[id];
+    this.kurs = kursVon(id);
+    this.ort = { id, welt, kurs: this.kurs, farben: bodenFarben(welt) };
+    this.szene.fog = new T.Fog(welt.dunst, 120, SICHT * LAENGE);
+    this.himmel = baueHimmel(welt.himmel);
+    this.fernland = baueFernland(welt, this.kurs);
+    this.see = welt.wasser ? baueSee(welt) : null;
+    this.szene.add(this.himmel, this.fernland);
+    if (this.see) this.szene.add(this.see);
+    this.wunsch = wunsch;
+    this.s = this.quelle().strecke;
   }
 
   start() {
@@ -109,45 +133,48 @@ export class Welt {
     this._groesse();
 
     // Weich fahren und dabei an der echten Strecke bleiben.
-    const { strecke, tempo, kadenz } = this.quelle();
+    const { strecke, tempo, kadenz, welt } = this.quelle();
+    if (welt !== this.wunsch) this._wechsle(welt);
+    const { kurs } = this;
     const fehler = strecke - this.s;
     this.s = Math.abs(fehler) > 60 ? strecke : Math.max(0, this.s + tempo * dt + fehler * Math.min(1, dt * 1.2));
 
     // f = Fahrer, s = Kamera ein Stück dahinter
-    const f = this.s + VORLAUF;
+    const f = this.s;
     const s = f - KAMERA_ABSTAND;
-    const mitte = lageBei(s);
-    const r = richtungBei(s);
+    const mitte = kurs.lage(s);
+    const r = kurs.richtung(s);
     const kx = mitte.x + Math.cos(r) * SPUR;
     const kz = mitte.z + Math.sin(r) * SPUR;
     this._abschnitte(Math.floor(s / LAENGE), kx, kz);
 
-    const y = hoeheBei(s) + KAMERA_HOEHE;
+    const y = kurs.hoehe(s) + KAMERA_HOEHE;
     this.kamera.position.set(0, y, 0);
-    const blick = richtungBei(s + 9);
-    this.kamera.rotation.set(Math.atan(steigungBei(s + 6) / 100) - 0.18, -blick, 0, 'YXZ');
+    const blick = kurs.richtung(s + 9);
+    this.kamera.rotation.set(Math.atan(kurs.steigung(s + 6) / 100) - 0.18, -blick, 0, 'YXZ');
 
     // Fahrer: legt sich passend zu Tempo und Kurve hinein (tan = v²/(r·g))
-    const rf = richtungBei(f);
-    const kurve = (richtungBei(f + 4) - richtungBei(f - 4)) / 8;
+    const rf = kurs.richtung(f);
+    const kurve = (kurs.richtung(f + 4) - kurs.richtung(f - 4)) / 8;
     this.neigung += (-Math.atan((tempo * tempo * kurve) / 9.81) - this.neigung) * Math.min(1, dt * 3);
-    const ort = lageBei(f);
+    const ort = kurs.lage(f);
     const g = this.fahrer.gruppe;
-    g.position.set(ort.x + Math.cos(rf) * SPUR - kx, hoeheBei(f) + 0.02, ort.z + Math.sin(rf) * SPUR - kz);
-    g.rotation.set(Math.atan(steigungBei(f) / 100), -rf, 0, 'YXZ');
+    g.position.set(ort.x + Math.cos(rf) * SPUR - kx, kurs.hoehe(f) + 0.02, ort.z + Math.sin(rf) * SPUR - kz);
+    g.rotation.set(Math.atan(kurs.steigung(f) / 100), -rf, 0, 'YXZ');
     this.fahrer.bewege(dt, tempo, kadenz, this.neigung);
 
-    // Ferne zieht mit; die Berge wandern ganz langsam vorbei.
-    this.berge.rotation.y = -Math.sin(s / 9000) * 0.25;
-    const u = this.see.material.uniforms;
-    u.zeit.value += dt;
-    u.versatz.value.set(kx % 5000, 0, kz % 5000);
+    this.fernland.position.set(kurs.mitte.x - kx, 0, kurs.mitte.z - kz);
+    if (this.see) {
+      const u = this.see.material.uniforms;
+      u.zeit.value += dt;
+      u.versatz.value.set(kx, 0, kz);
+    }
 
     this.renderer.render(this.szene, this.kamera);
   }
 
   _abschnitte(hier, kx, kz) {
-    const von = Math.max(0, hier - 1);
+    const von = hier - 1;
     const bis = hier + SICHT;
     for (const [n, a] of this.abschnitte) {
       if (n >= von && n <= bis) continue;
@@ -158,14 +185,14 @@ export class Welt {
     // Pro Bild höchstens einen bauen, außer die nächste Umgebung fehlt.
     for (let n = von; n <= bis; n++) {
       if (this.abschnitte.has(n)) continue;
-      const a = new Abschnitt(n, this.vorrat);
+      const a = new Abschnitt(n, this.vorrat, this.ort);
       this.abschnitte.set(n, a);
       this.szene.add(a.gruppe);
       if (n > hier + 2) break;
     }
     for (const [n, a] of this.abschnitte) {
       a.gruppe.position.set(a.start.x - kx, 0, a.start.z - kz);
-      a.detail(n <= hier + 2);
+      a.detail(n - hier);
     }
   }
 }

@@ -361,6 +361,16 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 .dauer-zeile { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .dauer-zeile b { min-width: 84px; text-align: center; font: 600 1.3rem var(--zahl); }
 .dauer-zeile .knopf { font-size: 1.4rem; }
+#detail-welt { margin: 0 0 8px; }
+#detail-welt:empty { display: none; }
+.welt-wahl { display: flex; gap: 8px; margin-top: 10px; }
+.welt-wahl[hidden] { display: none; }
+.welt-knopf { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 4px 8px; line-height: 1.2; border: 2px solid transparent; }
+.welt-knopf small { color: var(--nebentext, #b9c6d0); }
+.welt-knopf.aktiv small { color: inherit; }
+@media (max-height: 335px) { #start-overlay h2 { display: none; } }
+.links-spalte { display: contents; }
+.karte { display: none; }
 .ende-werte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .ende-werte div { font-family: var(--zahl); font-size: 1.6rem; font-weight: 600; }
 .ende-werte .klein { font-family: 'Inter', sans-serif; }
@@ -436,6 +446,14 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 /* Alle Werte am Rand, Mitte offen */
 .mit-welt .fahrt-mitte { grid-template-columns: minmax(190px, 25%) minmax(256px, 32%); justify-content: space-between; align-items: start; }
 .mit-welt .rechts-spalte { max-height: 100%; }
+.mit-welt .links-spalte { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mit-welt .karte { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.karte svg { width: clamp(52px, 17vh, 110px); aspect-ratio: 1; flex: none; }
+.karte path { fill: none; stroke: #f2f5f7; stroke-width: 4; stroke-linejoin: round; opacity: 0.8; }
+#karte-start { fill: #12202b; stroke: #f2f5f7; stroke-width: 2.5; }
+#karte-ich { fill: #7fd8b0; stroke: #12202b; stroke-width: 2; }
+.karte div { display: flex; flex-direction: column; min-width: 0; font-size: 0.8rem; line-height: 1.35; }
+.karte b { font-size: 0.86rem; }
 .mit-welt .verlauf-panel { flex: none; height: clamp(56px, 19vh, 110px); padding: 6px 10px; }
 .mit-welt .verlauf-panel .klein { font-size: 0.66rem; }
 .mit-welt .puls-zahl { font-size: clamp(2.6rem, 15vh, 5rem); margin-bottom: 6px; }
@@ -458,4 +476,7 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 .mit-welt .warnung { position: static; margin-top: 4px; text-align: center; }
 @media (max-height: 335px) {
   .mit-welt .verlauf-panel { display: none; }
+  .mit-welt .karte { padding: 2px 10px; }
+  .karte svg { display: none; }
+  .karte div { flex-flow: row wrap; gap: 0 8px; }
 }

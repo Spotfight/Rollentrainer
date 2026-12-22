@@ -9,8 +9,8 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - [x] **Etappe 2:** Profil, Rampentest, Zonenberechnung
 - [x] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
 - [x] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
-- [x] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
-- [ ] **Etappe 6:** Seerunde mit Bestzeit und Geist, Feinschliff
+- [x] **Etappe 5:** 3D-Welten als Rundkurse, Physik + Steigung an Kickr
+- [ ] **Etappe 6:** Bestzeit je Runde und Geist, Feinschliff
 - [ ] **Etappe 7:** Richtige Android-App, Training läuft im Hintergrund weiter
 
 ## Stand / Notizen
@@ -32,7 +32,9 @@ Nur für mich, Daten bleiben auf dem Gerät.
   Die laufende Fahrt wird alle 10 s zwischengespeichert und lässt sich nach einem Abbruch fortsetzen (bis 6 Std).
   Länge von freier Fahrt und Grundlage ist vor dem Start einstellbar (15–180 Min, Standard bleibt).
   Puls-Drift ohne die ersten 5 Min und ohne das freie Weiterfahren. Demo-Fahrten zählen nie mit echten zusammen.
-- **Etappe 5 (erledigt, mit Demo geprüft, noch nicht am Handy und am echten Kickr):** 3D-Alpensee mit endloser Straße,
+- **Etappe 5 (erledigt, mit Demo geprüft, noch nicht am Handy und am echten Kickr):** drei Rundkurse, vor dem Start wählbar:
+  Alpensee (6 km), Toskana (8 km), Küste (7 km), jeweils mit fünf wechselnden Abschnitten, Startbogen,
+  kleiner Karte und Rundenzeiten;
   die Kamera folgt der eigenen Figur auf dem Rad.
   Three.js liegt als Auszug im Projekt (`js/lib`) statt auf einem CDN, damit die App offline läuft.
   Reicht die Leistung nicht, sinkt erst die Auflösung, dann schaltet die App auf den gezeichneten Hintergrund.
@@ -68,9 +70,10 @@ js/speicher.js          Fahrten in der IndexedDB
 js/auswertung.js        Zusammenfassung, Drift, Vergleichsfahrt
 js/ride.js              Eine laufende Fahrt (Sekundentakt, Strecke, Verlauf)
 js/lib/three.js         Auszug aus Three.js
-js/welt/strecke.js      Endlose Straße: Lage, Höhe, Steigung
+js/welt/strecke.js      Rundkurs: Lage, Höhe, Steigung, Rundenzeiten
+js/welt/welten.js       Die Welten: Kurs, Farben, Abschnitte (hier kommt eine neue Welt dazu)
 js/welt/zufall.js       Wiederholbarer Zufall
-js/welt/ferne.js        Himmel, Berge, See
+js/welt/ferne.js        Himmel, Fernland, Wasser
 js/welt/abschnitt.js    100-m-Stücke: Gelände, Straße, Bäume
 js/welt/fahrer.js       Figur auf dem Rad, tritt in echter Trittfrequenz
 js/welt/welt.js         Kamera, Zeichnen, Qualitätsanpassung
@@ -167,13 +170,13 @@ In freier Fahrt und auf Rundstrecken wird die Steigung an den Kickr gesendet (au
 
 ### 3D-Welt (Etappe 5)
 - Three.js, stilisiert aber stimmungsvoll: Alpensee mit Schneebergen, Spiegelung, Wald, Wiese, Nadelbäume, Asphaltstraße, Morgenlicht, Dunst.
-- Endlose, prozedurale Straße mit sanften Kurven und Steigungen (±3 %). Kamera hinter dem Fahrer.
+- Geschlossene Rundkurse mit sanften Kurven und Steigungen (bis ±4 %). Kamera hinter dem Fahrer.
 - Flüssig auf dem S20 FE (Ziel 60 fps, automatische Qualitätsanpassung).
-- Erweiterbar für weitere Landschaften (Küste, Toskana).
+- Weitere Welten lassen sich in `welten.js` ergänzen.
 
 ### Rundstrecke (Etappe 6)
-- „Seerunde“: feste Runde ca. 5 km, überwiegend flach mit kleinen Wellen.
-- Rundenzeit, Bestzeit, Geist der Bestzeit fährt sichtbar mit, Abstand in Sekunden (+/-).
+- Rundkurse und Rundenzeiten gibt es schon (Etappe 5). Es fehlen:
+- Bestzeit je Welt, Geist der Bestzeit fährt sichtbar mit, Abstand in Sekunden (+/-).
 
 ### Richtige App (Etappe 7, Wunsch)
 - Ziel: Kurz aus der App wechseln (z. B. Spotify neu starten), ohne dass das Training abbricht.
@@ -183,7 +186,7 @@ In freier Fahrt und auf Rundstrecken wird die Steigung an den Kickr gesendet (au
 - Test: Während der Fahrt mehrere Minuten in Spotify bleiben, danach fehlen keine Daten und das Training läuft noch.
 
 ### Bildschirme
-Start (Nächste Einheit + Start, Freie Fahrt, Seerunde, Rampentest, Verlauf, Profil & Geräte), Fahrt, Zusammenfassung, Verlauf, Profil & Geräte.
+Start (Nächste Einheit + Start, Freie Fahrt, Rampentest, Verlauf, Profil & Geräte), Fahrt, Zusammenfassung, Verlauf, Profil & Geräte.
 
 ### Arbeitsweise
 - Code in Dateien/Module gegliedert, auf Deutsch kommentiert.

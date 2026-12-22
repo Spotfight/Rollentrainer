@@ -5,6 +5,7 @@ import * as einstellungen from '../settings.js';
 import { verdichte, vergleichsfahrt, wattBeiPuls } from '../auswertung.js';
 import { linienDiagramm } from './diagramm.js';
 import { zeitText } from './ride-view.js';
+import { WELTEN } from '../welt/welten.js';
 
 const $ = (id) => document.getElementById(id);
 const zahl = (v, s = 0) =>
@@ -77,6 +78,9 @@ export async function detailAnzeigen(id) {
   aktuell = { fahrt, alle, proben: await speicher.ladeProben(id) };
   $('detail-titel').innerHTML = `${fahrt.name} <small>${datum(fahrt.datum)}</small>${fahrt.demo ? ` ${DEMO}` : ''}`;
   $('detail-loeschen').textContent = 'Löschen';
+  const runden = fahrt.runden ?? [];
+  $('detail-welt').textContent = WELTEN[fahrt.welt]
+    ? WELTEN[fahrt.welt].name + (runden.length ? ` · Runden: ${runden.map(zeitText).join(', ')}` : '') : '';
 
   const andere = alle.filter((f) => f.id !== id && f.demo === fahrt.demo);
   const wahl = $('vergleich-wahl');

@@ -1,15 +1,14 @@
-// Alles, was weit weg ist und mit der Kamera mitzieht: Himmel, Berge, See.
+// Alles, was weit weg ist und mit der Kamera mitzieht: Himmel, Fernland, Wasser.
 // Licht und Dunst sind fest in die Farben eingerechnet – das spart Rechenzeit.
 
 import * as T from '../lib/three.js';
 import { rauschen, wolkig, stufe } from './zufall.js';
 
 export const SEE_HOEHE = -3;
-export const DUNST = new T.Color('#c9d8df');
 export const SONNE = new T.Vector3(-0.8, 0.5, 0.22).normalize();
 
 /** Himmel als einmal gemaltes Bild; unten gespiegelt, damit der See ihn zeigt. */
-export function baueHimmel() {
+export function baueHimmel({ oben, mitte, unten, wolken }) {
   const B = 1024;
   const H = 256;
   const c = document.createElement('canvas');
@@ -17,9 +16,6 @@ export function baueHimmel() {
   c.height = H;
   const ctx = c.getContext('2d');
   const bild = ctx.createImageData(B, H);
-  const oben = [62, 118, 176];
-  const mitte = [142, 184, 212];
-  const unten = [226, 226, 214];
   for (let y = 0; y < H; y++) {
     const hoch = 1 - y / (H - 1); // 1 = Zenit, 0 = Horizont
     for (let x = 0; x < B; x++) {
@@ -30,7 +26,7 @@ export function baueHimmel() {
       // Wolken: im Kreis abgetastet, damit keine Naht entsteht; zum Horizont hin flacher.
       const r = 2.2;
       const n = wolkig(Math.cos(w) * r + 5, Math.sin(w) * r + 5 + hoch * 9, 5);
-      const wolke = stufe(0.5, 0.74, n) * stufe(0.05, 0.2, hoch) * (1 - stufe(0.55, 0.95, hoch)) * 0.85;
+      const wolke = stufe(0.5, 0.74, n) * stufe(0.05, 0.2, hoch) * (1 - stufe(0.55, 0.95, hoch)) * wolken;
       // Schein um die Sonne
       const el = (hoch * Math.PI) / 2;
       const nah = Math.max(0, Math.cos(el) * Math.sin(w) * SONNE.x - Math.cos(el) * Math.cos(w) * SONNE.z + Math.sin(el) * SONNE.y);
@@ -64,73 +60,111 @@ export function baueHimmel() {
   return m;
 }
 
-/** Höhe des Fernlands: Winkel 0 = geradeaus, positiv = rechts. */
-function fernHoehe(winkel, r) {
-  const x = Math.sin(winkel) * r;
-  const z = -Math.cos(winkel) * r;
-  // Links liegt der See: Dort beginnt das Land erst am anderen Ufer.
-  const seeseite = stufe(-0.12, -0.42, winkel) * stufe(-3.0, -2.6, winkel);
-  const ufer = 950 + seeseite * (1050 + 260 * rauschen(winkel * 4 + 30));
-  const land = stufe(ufer - 30, ufer + 420, r);
-  // Bergkämme: gefaltetes Rauschen ergibt scharfe Grate.
-  let grat = 0;
+/** Bergkämme: gefaltetes Rauschen ergibt scharfe Grate (0–ca. 1). */
+function grate(x, z) {
+  let summe = 0;
   let kraft = 0.55;
   let f = 1 / 1150;
   for (let i = 0; i < 5; i++) {
     const n = 1 - Math.abs(rauschen(x * f + 40, z * f + 70) * 2 - 1);
-    grat += kraft * n * n;
+    summe += kraft * n * n;
     f *= 2.1;
     kraft *= 0.47;
   }
-  const gebirge = stufe(ufer + 150, 3700, r) * (0.55 + 0.75 * rauschen(winkel * 1.6 + 12));
-  return -8 + land * (14 + 40 * wolkig(x / 260, z / 260, 3)) + gebirge * grat * 1500;
+  return summe;
 }
 
-/** Berge ringsum, plus Spiegelbild unter der Wasserfläche. */
-export function baueBerge() {
-  const WINKEL = 230;
-  const RADIEN = [900, 1050, 1250, 1500, 1750, 2000, 2150, 2300, 2450, 2600, 2760, 2920, 3080, 3240, 3400, 3560, 3730, 3900, 4100, 4400, 4900];
-  const punkt = (i, j) => {
-    const w = ((i % WINKEL) / WINKEL) * Math.PI * 2 - Math.PI;
-    // Jede zweite Reihe versetzt und leicht verwackelt: natürlichere Flächen
-    const r = RADIEN[j] + (rauschen(i * 7.3, j * 3.1) - 0.5) * 90;
-    const ww = w + ((j % 2) * Math.PI) / WINKEL;
-    return new T.Vector3(Math.sin(ww) * r, fernHoehe(ww > Math.PI ? ww - 2 * Math.PI : ww, r), -Math.cos(ww) * r);
-  };
-  const netz = [];
-  for (let j = 0; j < RADIEN.length; j++) {
-    netz.push(Array.from({ length: WINKEL }, (_, i) => punkt(i, j)));
-  }
+const TIEF = -9; // Seegrund
+
+// Höhe des Fernlands je Art. quer = Abstand zur Straße (rechts positiv), h = Straßenhöhe dort.
+// Nahe der Straße liegt es immer etwas unter dem genauen Gelände der Abschnitte.
+const FERNLAND = {
+  berge: (x, z, quer, h) => {
+    if (quer <= 0) return TIEF;
+    const land = TIEF + (h - 5 - TIEF) * stufe(0, 110, quer);
+    const huegel = stufe(190, 480, quer) * (25 + 60 * wolkig(x / 260, z / 260, 3));
+    return land + huegel + stufe(380, 2500, quer) * (0.55 + 0.75 * rauschen(x / 2300 + 7, z / 2300 + 3)) * grate(x, z) * 1500;
+  },
+  huegel: (x, z, quer, h) => {
+    const a = Math.abs(quer);
+    const huegel = stufe(200, 800, a) * (10 + 190 * wolkig(x / 700 + 5, z / 700 + 5, 3) ** 1.5);
+    return h - 9 + huegel + stufe(2600, 4600, a) * grate(x + 900, z) * 620;
+  },
+  insel: (x, z, quer, h) => {
+    if (quer > 0) return TIEF + (h - 5 - TIEF) * stufe(0, 110, quer) + stufe(170, 640, quer) * (70 + 330 * grate(x * 1.6, z * 1.6));
+    // Draußen im Meer ein paar kleine Inseln
+    return TIEF + stufe(1300, 2000, -quer) * stufe(0.6, 0.78, rauschen(x / 900 + 21, z / 900 + 8)) * (90 + 260 * grate(x, z));
+  },
+};
+
+const F = (hex) => new T.Color(hex);
+const FELDER = ['#a9a552', '#c9b862', '#8f9a48', '#d6c072', '#b58f52', '#7f8c45'].map(F);
+const BODEN = {
+  berge(c, x, z, h, steil, fleck) {
+    c.copy(F_WIESE).lerp(F_WALD, stufe(0.3, 0.55, fleck + h / 900));
+    c.lerp(F_FELS, stufe(230, 400, h + fleck * 120));
+    // Schnee liegt oben und bleibt an steilen Wänden nicht haften.
+    c.lerp(F_SCHNEE, stufe(400, 620, h + fleck * 200) * stufe(0.22, 0.46, steil));
+  },
+  huegel(c, x, z, h, steil, fleck) {
+    // Flickenteppich aus Feldern
+    const wahl = rauschen(Math.floor(x / 170 + z / 900) * 3.7, Math.floor(z / 150) * 5.3);
+    c.copy(FELDER[Math.min(5, Math.floor(wahl * 6))]).lerp(F_MACCHIA, stufe(0.55, 0.7, fleck) * 0.8);
+    c.lerp(F_FERNBLAU, stufe(180, 420, h));
+  },
+  insel(c, x, z, h, steil, fleck) {
+    c.copy(F_SAND).lerp(F_MACCHIA, stufe(-1, 14, h)).lerp(F_WIESE, stufe(0.4, 0.7, fleck) * 0.6);
+    c.lerp(F_KALK, stufe(140, 300, h + fleck * 90) * 0.75);
+  },
+};
+const F_WIESE = F('#7d9c62');
+const F_WALD = F('#2f5a46');
+const F_FELS = F('#6f7f92');
+const F_SCHNEE = F('#f7fafc');
+const F_MACCHIA = F('#5f7a45');
+const F_FERNBLAU = F('#7f93a8');
+const F_SAND = F('#eadbb0');
+const F_KALK = F('#c4b9a4');
+const F_SCHATTEN = F('#4a6c9c');
+
+/** Land rings um den Kurs, fest in der Welt; bei Wasser mit Spiegelbild. */
+export function baueFernland(welt, kurs) {
+  const WINKEL = 220;
+  const RADIEN = [60, 180, 320, 450, 560, 660, 760, 860, 960, 1060, 1160, 1270, 1390, 1520, 1670, 1840, 2020, 2200, 2380, 2560, 2740, 2920, 3100, 3300, 3520, 3780, 4100, 4500, 5100, 6000];
+  const hoehe = FERNLAND[welt.ferne];
+  const netz = RADIEN.map((radius, j) => Array.from({ length: WINKEL }, (_, i) => {
+    const r = radius + (rauschen(i * 7.3, j * 3.1) - 0.5) * Math.min(90, radius * 0.2);
+    const w = ((i + (j % 2) / 2) / WINKEL) * Math.PI * 2;
+    const x = Math.sin(w) * r;
+    const z = -Math.cos(w) * r;
+    const n = kurs.naechste(x + kurs.mitte.x, z + kurs.mitte.z);
+    const p = new T.Vector3(x, hoehe(x, z, n.quer, kurs.hoehe(n.s)), z);
+    p.quer = n.quer;
+    return p;
+  }));
+
   const orte = [];
   const farben = [];
-  const schnee = new T.Color('#f7fafc');
-  const fels = new T.Color('#6f7f92');
-  const wald = new T.Color('#2f5a46');
-  const wiese = new T.Color('#7d9c62');
-  const schatten = new T.Color('#4a6c9c');
+  const abstaende = [];
   const c = new T.Color();
   const ab = new T.Vector3();
   const ac = new T.Vector3();
   const n = new T.Vector3();
   const dreieck = (a, b, d) => {
+    if (Math.max(a.y, b.y, d.y) <= TIEF + 0.01) return; // Seegrund sieht niemand
     n.crossVectors(ab.subVectors(b, a), ac.subVectors(d, a)).normalize();
     if (n.y < 0) n.negate();
     const h = (a.y + b.y + d.y) / 3;
     const mx = (a.x + b.x + d.x) / 3;
     const mz = (a.z + b.z + d.z) / 3;
-    const fleck = rauschen(mx / 120 + 9, mz / 120 + 4);
-    c.copy(wiese).lerp(wald, stufe(0.3, 0.55, fleck + h / 900));
-    c.lerp(fels, stufe(230, 400, h + fleck * 120));
-    // Schnee liegt oben und bleibt an steilen Wänden nicht haften.
-    c.lerp(schnee, stufe(400, 620, h + fleck * 200) * stufe(0.22, 0.46, n.y));
+    BODEN[welt.ferne](c, mx, mz, h, n.y, rauschen(mx / 120 + 9, mz / 120 + 4));
     const licht = Math.max(0, n.dot(SONNE));
-    c.lerp(schatten, 0.6 * (1 - stufe(0.05, 0.7, licht))).multiplyScalar(0.72 + 0.42 * stufe(0, 0.8, licht));
-    // Dunst: unten dicht, Gipfel klar.
-    const weit = Math.hypot(mx, mz);
-    c.lerp(DUNST, Math.min(0.94, 0.12 + 0.62 * (1 - stufe(0, 300, h)) * stufe(500, 1500, weit) + 0.1 * stufe(2500, 5000, weit)));
+    c.lerp(F_SCHATTEN, (welt.ferne === 'huegel' ? 0.3 : 0.6) * (1 - stufe(0.05, 0.7, licht)));
+    c.multiplyScalar(0.72 + 0.42 * stufe(0, 0.8, licht));
     for (const p of [a, b, d]) {
       orte.push(p.x, p.y, p.z);
       farben.push(c.r, c.g, c.b);
+      abstaende.push(p.quer);
     }
   };
   for (let j = 0; j < RADIEN.length - 1; j++) {
@@ -142,19 +176,46 @@ export function baueBerge() {
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(orte, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(farben, 3));
-  const material = new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide });
+  geo.setAttribute('farbe', new T.Float32BufferAttribute(farben, 3));
+  geo.setAttribute('quer', new T.Float32BufferAttribute(abstaende, 1));
+  geo.computeBoundingSphere();
+  // Dunst: unten dicht, Gipfel klar.
+  const material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { dunst: { value: F(welt.dunst) }, hoch: { value: welt.dunstHoehe } },
+    vertexShader: `
+      attribute vec3 farbe; attribute float quer; varying float vQuer; varying float vWeit; uniform vec3 dunst; uniform float hoch; varying vec3 ton;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        float weit = distance(w.xyz, cameraPosition);
+        vQuer = quer; vWeit = weit;
+        float d = 0.86 * (1.0 - smoothstep(10.0, hoch, position.y)) * smoothstep(150.0, 1100.0, weit)
+                + 0.30 * smoothstep(900.0, 5500.0, weit);
+        ton = mix(farbe, dunst, min(d, 0.92));
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      varying vec3 ton; varying float vQuer; varying float vWeit;
+      void main() {
+        // Neben der Straße liegt nahe der Kamera schon das genaue Gelände.
+        if (vWeit < 620.0 && abs(vQuer) < 175.0) discard;
+        gl_FragColor = vec4(ton, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
   const gruppe = new T.Group();
-  const berge = new T.Mesh(geo, material);
-  const spiegel = new T.Mesh(geo, material);
-  spiegel.scale.y = -1;
-  spiegel.position.y = 2 * SEE_HOEHE;
-  gruppe.add(berge, spiegel);
+  gruppe.add(new T.Mesh(geo, material));
+  if (welt.wasser) {
+    const spiegel = new T.Mesh(geo, material);
+    spiegel.scale.y = -1;
+    spiegel.position.y = 2 * SEE_HOEHE;
+    gruppe.add(spiegel);
+  }
   return gruppe;
 }
 
 /** Wasserfläche: halb durchsichtig, darunter liegt das Spiegelbild. */
-export function baueSee() {
+export function baueSee(welt) {
   const geo = new T.CircleGeometry(4800, 64);
   geo.rotateX(-Math.PI / 2);
   const material = new T.ShaderMaterial({
@@ -163,7 +224,9 @@ export function baueSee() {
       zeit: { value: 0 },
       versatz: { value: new T.Vector3() }, // Kameraort, damit die Wellen liegen bleiben
       sonne: { value: SONNE },
-      dunst: { value: DUNST },
+      dunst: { value: new T.Color(welt.dunst) },
+      farbeTief: { value: new T.Vector3(...welt.see.tief) },
+      farbeNah: { value: new T.Vector3(...welt.see.nah) },
     },
     vertexShader: `
       varying vec3 ort;
@@ -174,7 +237,7 @@ export function baueSee() {
       }`,
     fragmentShader: `
       precision highp float;
-      uniform float zeit; uniform vec3 versatz, sonne, dunst;
+      uniform float zeit; uniform vec3 versatz, sonne, dunst, farbeTief, farbeNah;
       varying vec3 ort;
       void main() {
         vec2 p = ort.xz + versatz.xz;
@@ -189,7 +252,7 @@ export function baueSee() {
         vec3 n = normalize(vec3(g.x * 0.022 * nah, 1.0, g.y * 0.022 * nah));
         vec3 blick = normalize(ort - cameraPosition);
         float fresnel = pow(1.0 - max(0.0, dot(-blick, n)), 4.0);
-        vec3 tief = mix(vec3(0.02, 0.13, 0.17), vec3(0.05, 0.24, 0.27), nah);
+        vec3 tief = mix(farbeTief, farbeNah, nah);
         float glanz = pow(max(0.0, dot(reflect(blick, n), sonne)), 180.0) * 0.9;
         // Zarte Streifen von Wind auf dem fernen Wasser
         float wind = smoothstep(0.55, 1.0, sin(p.y * 0.011 + sin(p.x * 0.006) * 2.0)) * (1.0 - nah) * 0.10;

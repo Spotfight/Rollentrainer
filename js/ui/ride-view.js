@@ -5,6 +5,8 @@ import * as einstellungen from '../settings.js';
 import { pulsZonen, pulsZoneIndex } from '../zones.js';
 import { ABLAUF } from '../ramptest.js';
 import { zeichnePulsVerlauf } from './hr-chart.js';
+import { abschnittBei } from '../welt/welten.js';
+import { rundenzeiten } from '../welt/strecke.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -65,6 +67,7 @@ export class FahrtAnsicht {
     this.zeigeZiel();
     $('w-zeit').textContent = zeitText(fahrt.proben.length); // > 0 bei fortgesetzter Fahrt
     $('w-strecke').textContent = zahl(fahrt.strecke / 1000, 2);
+    this.zeigeKarte();
     if (!programm) $('fortschritt-balken').style.width = '0%';
     this._markiereZielzonen();
     fahrt.on('sekunde', () => this._sekunde());
@@ -78,6 +81,42 @@ export class FahrtAnsicht {
     $('fahrt-name').textContent = f.name;
     $('w-zielzeit').textContent = f.zielDauerSek ? `/ ${zeitText(f.zielDauerSek)}` : '';
     if (this.programm) this._zeigeModus();
+  }
+
+  /** Kleine Karte der Runde mit Start/Ziel; Norden (Startrichtung) ist oben. */
+  zeigeKarte() {
+    const { kurs } = this.fahrt;
+    const punkte = [];
+    for (let s = 0; s < kurs.laenge; s += 50) punkte.push(kurs.lage(s));
+    const grenzen = (achse) => { const w = punkte.map((p) => p[achse]); return [Math.min(...w), Math.max(...w)]; };
+    const [x0, x1] = grenzen('x');
+    const [z0, z1] = grenzen('z');
+    const gross = Math.max(x1 - x0, z1 - z0) * 1.16;
+    this._karte = (s) => {
+      const p = kurs.lage(s);
+      return [50 + ((p.x - (x0 + x1) / 2) / gross) * 100, 50 + ((p.z - (z0 + z1) / 2) / gross) * 100];
+    };
+    $('karte-weg').setAttribute('d', `M${punkte.map((_, i) => this._karte(i * 50).map((v) => v.toFixed(1)).join(' ')).join('L')}Z`);
+    this._setzePunkt('karte-start', 0);
+    this._runde = kurs.runde(this.fahrt.strecke);
+    this._zeigeRunde();
+  }
+
+  _setzePunkt(id, s) {
+    const [x, y] = this._karte(s);
+    $(id).setAttribute('cx', x);
+    $(id).setAttribute('cy', y);
+  }
+
+  _zeigeRunde() {
+    const { kurs, strecke, welt, proben } = this.fahrt;
+    this._setzePunkt('karte-ich', strecke);
+    const runde = kurs.runde(strecke);
+    $('karte-ort').textContent = abschnittBei(welt, strecke).name;
+    $('karte-runde').textContent = `Runde ${runde}`;
+    $('karte-rest').textContent = `noch ${zahl((runde * kurs.laenge - strecke) / 1000, 1)} km`;
+    if (runde > this._runde) this.onRunde?.(runde - 1, rundenzeiten(proben, kurs.laenge).at(-1));
+    this._runde = runde;
   }
 
   /** Welche Knöpfe im rechten Panel zu sehen sind. */
@@ -250,6 +289,7 @@ export class FahrtAnsicht {
     $('w-zeit').textContent = zeitText(sek);
     $('w-strecke').textContent = zahl(f.strecke / 1000, 2);
     $('w-tempo').textContent = `km · ${Math.round(f.tempo * 3.6)} km/h`;
+    this._zeigeRunde();
     if (this._aufStrecke()) {
       this.sendeAnTrainer(); // Steigung ändert sich beim Fahren
       this._zeigeModus();

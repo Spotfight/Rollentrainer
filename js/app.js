@@ -1,6 +1,8 @@
 // Start der App: Navigation zwischen den Seiten und Verknüpfung aller Teile.
 
 import * as einstellungen from './settings.js';
+import { kursVon, WELTEN } from './welt/welten.js';
+import { rundenzeiten } from './welt/strecke.js';
 import { geraete } from './devices.js';
 import { bluetoothVorhanden } from './ble/common.js';
 import { Fahrt } from './ride.js';
@@ -19,7 +21,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '5.1';
+const VERSION = '5.2';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -115,7 +117,7 @@ async function weltSchalten(an) {
   try {
     weltLaden ??= import('./welt/welt.js').then(({ Welt }) => new Welt(
       $('welt'),
-      () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0, kadenz: fahrt?.laeuft ? geraete.aktuell().kadenz ?? 0 : 0 }),
+      () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0, kadenz: fahrt?.laeuft ? geraete.aktuell().kadenz ?? 0 : 0, welt: fahrt?.welt ?? einstellungen.lies('welt') }),
       () => weltAufgeben('Die 3D-Landschaft läuft auf diesem Gerät nicht flüssig und ist jetzt aus. Deine Fahrt geht normal weiter.'),
     ));
     welt = await weltLaden;
@@ -481,6 +483,8 @@ $('block-weiter').addEventListener('click', () => { if (fahrt?.laeuft) workout?.
 const ansicht = new FahrtAnsicht();
 ansicht.onZiel = () => melde('Ziel erreicht! Die Fahrt geht weiter, bis du stoppst.', 'info', 7000);
 
+ansicht.onRunde = (nr, sek) => melde(`Runde ${nr} geschafft: ${zeitText(sek)}`, 'info', 6000);
+
 function freieFahrtVorbereiten() {
   test = null;
   workout = null;
@@ -499,6 +503,7 @@ function fahrtVorbereiten(neueFahrt) {
   fahrt.on('sekunde', (probe) => { if (probe.t % 10 === 0) zwischenspeichern(); });
   $('test-overlay').hidden = true;
   dauerAnzeigen();
+  weltWahlAnzeigen();
   bereitAnzeigen();
   $('start-overlay').hidden = false;
   $('stopp-overlay').hidden = true;
@@ -527,6 +532,27 @@ document.querySelectorAll('[data-dauer]').forEach((k) => k.addEventListener('cli
   ansicht.zeigeZiel();
   dauerAnzeigen();
 }));
+
+// Welt vor dem Start wählen; hinter dem Fenster ist sie gleich zu sehen.
+$('welt-wahl').innerHTML = Object.entries(WELTEN).map(([id, w]) =>
+  `<button class="knopf welt-knopf" data-welt="${id}"><b>${w.name}</b><small>${w.kurs.laenge / 1000} km</small></button>`).join('');
+
+function weltWahlAnzeigen() {
+  $('welt-wahl').hidden = fahrt.proben.length > 0; // fortgesetzte Fahrt bleibt in ihrer Welt
+  document.querySelectorAll('[data-welt]').forEach((k) => {
+    k.classList.toggle('aktiv', k.dataset.welt === fahrt.welt);
+    k.setAttribute('aria-pressed', k.dataset.welt === fahrt.welt);
+  });
+}
+
+$('welt-wahl').addEventListener('click', (e) => {
+  const knopf = e.target.closest('[data-welt]');
+  if (!knopf) return;
+  fahrt.welt = knopf.dataset.welt;
+  einstellungen.setze({ welt: fahrt.welt });
+  weltWahlAnzeigen();
+  ansicht.zeigeKarte();
+});
 
 $('knopf-start').addEventListener('click', () => {
   if (kickrFehlt()) return geraete.verbinde('trainer');
@@ -590,6 +616,8 @@ async function speichern(f, demo) {
     datum: f.startDatum,
     name: f.name,
     art: f.art,
+    welt: f.welt,
+    runden: rundenzeiten(f.proben, kursVon(f.welt).laenge),
     demo,
     ...werteAus({ proben: f.proben, art: f.art, lthr: einstellungen.lies('lthr'), programmEndeSek: f.programmEndeSek }),
   };
