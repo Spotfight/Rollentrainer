@@ -2,6 +2,8 @@
 // treten. Maße in Metern; vorn ist −z, der Nullpunkt liegt am Boden unter dem Rad.
 
 import * as T from '../lib/three.js';
+import { buendle } from './formen.js';
+import { schatten } from './wesen.js';
 
 const RAD = 0.34;
 const TRETLAGER = [0.28, 0.1];   // Höhe y, Lage z
@@ -15,28 +17,42 @@ const GRIFF = [1.0, -0.5];
 const FARBEN = {
   trikot: '#2fb98a', trikotDunkel: '#1d7d62', hose: '#1b222b', haut: '#d9a27e',
   helm: '#f4f6f5', helmStreifen: '#2fb98a', rahmen: '#e9edf0', reifen: '#1a1d20',
-  metall: '#9aa4ac', schuh: '#f1f3f2', socke: '#ffffff', band: '#20262c',
+  metall: '#9aa4ac', schuh: '#f1f3f2', socke: '#ffffff', band: '#20262c', licht: '#ff3524', brille: '#22303a',
 };
 
 const OBEN = new T.Vector3(0, 1, 0);
 const v = (x, y, z) => new T.Vector3(x, y, z);
 
+/** Trikots der anderen Radler. */
+export const TEAMS = [
+  { trikot: '#e2493f', trikotDunkel: '#a52f27', helm: '#ffffff', helmStreifen: '#e2493f', rahmen: '#22282e' },
+  { trikot: '#f2c230', trikotDunkel: '#c69a18', helm: '#22282e', helmStreifen: '#f2c230', rahmen: '#c8321f' },
+  { trikot: '#3f7fd0', trikotDunkel: '#2a5c9c', helm: '#ffffff', helmStreifen: '#3f7fd0', rahmen: '#f2f5f7', haut: '#8d5a3c' },
+  { trikot: '#ec7fa8', trikotDunkel: '#b9557c', helm: '#ec7fa8', helmStreifen: '#ffffff', rahmen: '#30363b' },
+  { trikot: '#f4f6f5', trikotDunkel: '#c4cace', helm: '#d8382c', helmStreifen: '#ffffff', rahmen: '#2f9fb0', haut: '#c98d66' },
+  { trikot: '#7a4fb0', trikotDunkel: '#573682', helm: '#22282e', helmStreifen: '#b79be0', rahmen: '#e9edf0' },
+  { trikot: '#f08a3c', trikotDunkel: '#bd6423', helm: '#ffffff', helmStreifen: '#f08a3c', rahmen: '#1f4d3a' },
+];
+
 export class Fahrer {
-  constructor() {
+  constructor(farben = {}) {
+    this.farben = { ...FARBEN, ...farben };
+    this.material = new T.MeshLambertMaterial({ vertexColors: true });
     this.gruppe = new T.Group();
     this.neigbar = new T.Group(); // alles, was sich in die Kurve legt
     this.gruppe.add(this.neigbar);
     this._materialien = {};
     this._winkel = 0;
     this._richtung = new T.Vector3();
-    this._schatten();
+    this.gruppe.add(schatten(0.84, 1.96));
     this._rad();
     this._koerper();
+    this._fasseZusammen();
     this.bewege(0, 0, 0);
   }
 
   _farbe(name) {
-    return (this._materialien[name] ??= new T.MeshLambertMaterial({ color: FARBEN[name] }));
+    return (this._materialien[name] ??= new T.MeshLambertMaterial({ color: this.farben[name] }));
   }
 
   _netz(geo, farbe, eltern = this.neigbar) {
@@ -58,6 +74,12 @@ export class Fahrer {
     stab.scale.set(1, l, 1);
   }
 
+  /** Wie _spanne, aber ohne zu strecken. */
+  _lege(teil, a, b) {
+    teil.position.copy(a);
+    teil.quaternion.setFromUnitVectors(OBEN, this._richtung.subVectors(b, a).normalize());
+  }
+
   _rohr(a, b, r, farbe, r1 = r) {
     this._spanne(this._stab(r, r1, farbe), a, b);
   }
@@ -66,25 +88,6 @@ export class Fahrer {
     const k = this._netz(new T.SphereGeometry(r, 14, 10), farbe, eltern);
     if (ort) k.position.copy(ort);
     return k;
-  }
-
-  /** Weicher Schatten als dunkler Fleck: viel billiger als echte Schatten. */
-  _schatten() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
-    g.addColorStop(0, 'rgba(0,0,0,0.6)');
-    g.addColorStop(0.5, 'rgba(0,0,0,0.32)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 64);
-    const fleck = new T.Mesh(
-      new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(0.42, 1, 0.98),
-      new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }),
-    );
-    fleck.position.set(0.1, 0.045, 0);
-    this.gruppe.add(fleck);
   }
 
   _rad() {
@@ -135,6 +138,9 @@ export class Fahrer {
     const blatt = this._netz(new T.TorusGeometry(0.09, 0.008, 4, 24).rotateY(Math.PI / 2), 'metall');
     blatt.position.set(0.055, ...TRETLAGER);
     this.kurbeln = [-1, 1].map(() => this._stab(0.013, 0.011, 'metall'));
+    // Trinkflasche und Rücklicht
+    this._rohr(v(0, 0.42, 0.0), v(0, 0.56, -0.12), 0.034, 'helmStreifen');
+    this._kugel(0.022, 'licht', v(0, 0.86, 0.29));
   }
 
   _koerper() {
@@ -165,6 +171,7 @@ export class Fahrer {
     this._kugel(0.095, 'haut', v(0, 1.62, -0.29), o).scale.set(0.9, 1.12, 1);
     const helm = this._kugel(0.125, 'helm', v(0, 1.67, -0.275), o);
     helm.scale.set(0.92, 0.82, 1.2);
+    this._kugel(0.05, 'brille', v(0, 1.625, -0.365), o).scale.set(1.5, 0.5, 0.6);
     for (const x of [-0.05, 0, 0.05]) {
       const streifen = this._kugel(0.125, 'helmStreifen', v(x, 1.673, -0.272), o);
       streifen.scale.set(0.09, 0.84 - Math.abs(x) * 1.3, 1.2);
@@ -184,18 +191,44 @@ export class Fahrer {
       this._kugel(0.042, 'band', hand, o).scale.set(0.8, 0.8, 1.2);
     }
 
-    this.beine = [-1, 1].map((seite) => ({
-      seite,
-      oben: this._stab(0.088, 0.062, 'hose', undefined, 12),
-      knieHose: this._stab(0.062, 0.056, 'haut', undefined, 12),
-      knie: this._kugel(0.057, 'haut'),
-      wade: this._stab(0.055, 0.056, 'haut', undefined, 12),
-      unten: this._stab(0.056, 0.034, 'haut', undefined, 12),
-      socke: this._stab(0.037, 0.036, 'socke', undefined, 10),
-      schuh: this._kugel(0.05, 'schuh'),
-      pedal: this._netz(new T.BoxGeometry(0.08, 0.018, 0.06), 'band'),
-    }));
+    // Beine: je drei feste Teile (Oberschenkel, Unterschenkel, Schuh), nach oben gebaut
+    this.beine = [-1, 1].map((seite) => {
+      const teil = () => { const g = new T.Group(); this.neigbar.add(g); return g; };
+      const glied = (gruppe, r0, r1, von, bis, farbe) => this._spanne(this._stab(r0, r1, farbe, gruppe, 12), v(0, von, 0), v(0, bis, 0));
+      const oben = teil();
+      glied(oben, 0.088, 0.062, 0, OBERSCHENKEL * 0.72, 'hose');
+      glied(oben, 0.062, 0.056, OBERSCHENKEL * 0.72, OBERSCHENKEL, 'haut');
+      this._kugel(0.057, 'haut', v(0, OBERSCHENKEL, 0), oben);
+      const unten = teil();
+      glied(unten, 0.055, 0.056, 0, UNTERSCHENKEL * 0.35, 'haut');
+      glied(unten, 0.056, 0.034, UNTERSCHENKEL * 0.35, UNTERSCHENKEL * 0.76, 'haut');
+      glied(unten, 0.037, 0.036, UNTERSCHENKEL * 0.76, UNTERSCHENKEL, 'socke');
+      const schuh = teil();
+      const s = this._kugel(0.05, 'schuh', v(0, 0.05, 0.025), schuh);
+      s.scale.set(0.85, 0.8, 2.5);
+      s.rotation.x = -0.25;
+      this._netz(new T.BoxGeometry(0.08, 0.018, 0.06), 'band', schuh);
+      return { seite, oben, unten, schuh };
+    });
   }
+
+  /** Alles, was sich gemeinsam bewegt, wird ein Netz: 12 statt 80 Zeichenaufrufe. */
+  _fasseZusammen() {
+    const fest = (gruppe, ...ohne) => {
+      const netze = [];
+      const sammle = (o) => { if (ohne.includes(o)) return; if (o.isMesh) netze.push(o); [...o.children].forEach(sammle); };
+      sammle(gruppe);
+      const m = new T.Mesh(buendle(gruppe, netze), this.material);
+      gruppe.add(m);
+    };
+    for (const b of this.beine) { fest(b.oben); fest(b.unten); fest(b.schuh); }
+    this.raeder.forEach((r) => fest(r));
+    fest(this.oberkoerper);
+    fest(this.neigbar, this.oberkoerper, ...this.raeder, ...this.kurbeln, ...this.beine.flatMap((b) => [b.oben, b.unten, b.schuh]));
+  }
+
+  /** Helligkeit, z. B. im Tunnel. */
+  setzeLicht(hell) { this.material.color.setScalar(hell); }
 
   /**
    * Eine Bewegung weiter. dt in s, tempo in m/s, kadenz in U/min.
@@ -214,24 +247,14 @@ export class Fahrer {
       const w = this._winkel + (i ? Math.PI : 0);
       const pedal = v(b.seite * 0.12, lager.y + Math.cos(w) * KURBEL, lager.z - Math.sin(w) * KURBEL);
       this._spanne(this.kurbeln[i], v(b.seite * 0.075, lager.y, lager.z), v(b.seite * 0.085, pedal.y, pedal.z));
-      b.pedal.position.copy(pedal);
+      b.schuh.position.copy(pedal);
 
       // Ferse unten etwas tiefer, oben etwas höher
       const knoechel = v(b.seite * 0.115, pedal.y + 0.1 + Math.cos(w) * 0.012, pedal.z + 0.1);
       const huefte = v(b.seite * 0.095, ...HUEFTE);
       const knie = this._knie(huefte, knoechel, b.seite * 0.115);
-      const saum = huefte.clone().lerp(knie, 0.72);
-      this._spanne(b.oben, huefte, saum);
-      this._spanne(b.knieHose, saum, knie);
-      b.knie.position.copy(knie);
-      const wade = knie.clone().lerp(knoechel, 0.35);
-      const bund = knie.clone().lerp(knoechel, 0.76);
-      this._spanne(b.wade, knie, wade);
-      this._spanne(b.unten, wade, bund);
-      this._spanne(b.socke, bund, knoechel);
-      b.schuh.position.set(pedal.x, pedal.y + 0.05, pedal.z + 0.025);
-      b.schuh.scale.set(0.85, 0.8, 2.5);
-      b.schuh.rotation.x = -0.25;
+      this._lege(b.oben, huefte, knie);
+      this._lege(b.unten, knie, knoechel);
     });
   }
 

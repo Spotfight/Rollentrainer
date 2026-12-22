@@ -4,12 +4,17 @@
 import * as T from '../lib/three.js';
 import { abschnittBei, wertBei } from './welten.js';
 import { rauschen, stufe, wuerfel, wolkig } from './zufall.js';
-import { SEE_HOEHE } from './ferne.js';
+import { baueBruecke, baueMaterialien, baueTunnel, felsAnteil, formeGelaende, gesperrt, SEE_HOEHE } from './bauwerke.js';
+import { bewegt, flaeche, kiste, kugel, schattenBild, stab, verschmelze } from './formen.js';
+import { DING, tierForm, zuschauerFormen } from './wesen.js';
+import { SONNE } from './ferne.js';
 
 export const LAENGE = 100;
-const OHNE_TON = new Set(['pfosten', 'huette', 'landhaus', 'strandhaus', 'kirche', 'leuchtturm', 'kuh']);
+const BUNT = new Set(['pfosten', 'huette', 'landhaus', 'strandhaus', 'kirche', 'leuchtturm', 'kuh', 'schaf', 'schatten', 'schwan', 'schirmRot', 'schirmBlau', 'schirmGelb', 'laterne', 'leitplanke', 'mensch0', 'mensch1', 'mensch2', 'mensch3', 'fischerboot']);
+const BAEUME = { tanne: [3.6, 7.5], laub: [3.4, 5], birke: [2.8, 6.5], zypresse: [1.6, 7.5], pinie: [5.4, 6], olive: [3, 3], palme: [4, 6.5] }; // Schatten: Breite, Höhe
+const PFLANZEN = new Set([...Object.keys(BAEUME), 'busch', 'halm', 'schilf', 'blumeGelb', 'blumeWeiss', 'blumeRot', 'sonnenblume', 'lavendel', 'rebe']);
 // So viele Abschnitte weit ist Kleines sichtbar (alles andere immer)
-const SICHTWEITE = { halm: 2, busch: 3, stein: 2, blumeGelb: 2, blumeWeiss: 2, blumeRot: 2, sonnenblume: 3, rebe: 5, pfosten: 5, kuh: 5 };
+const SICHTWEITE = { halm: 2, busch: 3, stein: 2, blumeGelb: 2, blumeWeiss: 2, blumeRot: 2, sonnenblume: 3, rebe: 5, pfosten: 5, kuh: 5, schaf: 5, schilf: 3, pilz: 1, lavendel: 3, schatten: 4, zaun: 4, mauer: 5, leitplanke: 6, laterne: 5, bank: 3, schwan: 5, fass: 3, mensch0: 4, mensch1: 4, mensch2: 4, mensch3: 4 };
 const SCHRITT = 5;
 const HALBE_STRASSE = 3.2;
 
@@ -23,6 +28,10 @@ const LINKS_LAND = RECHTS.map((q) => -q).reverse();
  * s läuft nur über eine Runde, damit jede Runde gleich aussieht.
  */
 export function gelaende(ort, s, quer) {
+  return formeGelaende(ort, s, quer, grundHoehe(ort, s, quer));
+}
+
+function grundHoehe(ort, s, quer) {
   const strasse = ort.kurs.hoehe(s);
   const a = Math.abs(quer);
   const uneben = (wolkig(s / 23, quer / 23 + 50, 3) - 0.5) * 2.6 * stufe(4, 22, a);
@@ -49,33 +58,6 @@ function walddichte(ort, s, quer) {
   return Math.min(1, dichte * mal + Math.max(0, mal - 1) * 0.35 * stufe(8, 16, Math.abs(quer)));
 }
 
-/** Fügt Körper zu einem zusammen; farben: je Körper [unten, oben]. */
-function verschmelze(teile) {
-  const orte = [];
-  const normalen = [];
-  const farben = [];
-  for (const { geo, unten, oben } of teile) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.computeVertexNormals(); // ohne Index: jede Fläche einzeln, also kantig
-    g.computeBoundingBox();
-    const { min, max } = g.boundingBox;
-    const u = new T.Color(unten);
-    const o = new T.Color(oben);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      orte.push(p.getX(i), p.getY(i), p.getZ(i));
-      normalen.push(g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i));
-      const c = u.clone().lerp(o, (p.getY(i) - min.y) / (max.y - min.y || 1));
-      farben.push(c.r, c.g, c.b);
-    }
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(orte, 3));
-  g.setAttribute('normal', new T.Float32BufferAttribute(normalen, 3));
-  g.setAttribute('color', new T.Float32BufferAttribute(farben, 3));
-  return g;
-}
-
 function kegel(r, h, y, ecken = 7) {
   const g = new T.ConeGeometry(r, h, ecken, 1, true);
   g.rotateY(y);
@@ -95,6 +77,20 @@ function strassenBild() {
     const h = 70 + z() * 70;
     ctx.fillStyle = `rgba(${h},${h + 3},${h + 6},0.35)`;
     ctx.fillRect(z() * 256, z() * 512, 1 + z() * 2, 1 + z() * 2);
+  }
+  // Flicken und feine Risse
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = `rgba(48,52,56,${0.14 + z() * 0.14})`;
+    ctx.fillRect(24 + z() * 170, z() * 470, 24 + z() * 40, 20 + z() * 60);
+  }
+  ctx.strokeStyle = 'rgba(38,41,44,0.5)';
+  for (let i = 0; i < 9; i++) {
+    let x = 24 + z() * 208;
+    let y = z() * 440;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 7; k++) ctx.lineTo(x += (z() - 0.5) * 22, y += 4 + z() * 9);
+    ctx.stroke();
   }
   // Fahrspuren etwas dunkler
   ctx.fillStyle = 'rgba(40,44,48,0.05)';
@@ -172,12 +168,144 @@ function zielbogen() {
   return g;
 }
 
+/** Feine Körnung für Wiese und Sand, wird mit der Bodenfarbe multipliziert. */
+function bodenBild() {
+  const G = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = G;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e4e4e4';
+  ctx.fillRect(0, 0, G, G);
+  const z = wuerfel(11);
+  for (let i = 0; i < 5200; i++) {
+    const h = z() < 0.5 ? 150 + z() * 50 : 238 + z() * 17;
+    ctx.strokeStyle = `rgba(${h},${h},${h * 0.96},0.5)`;
+    const x = z() * G;
+    const y = z() * G;
+    const dx = (z() - 0.5) * 5;
+    const l = 2 + z() * 7;
+    for (const ox of [0, -G, G]) {
+      if (x + ox < -8 || x + ox > G + 8) continue;
+      ctx.beginPath();
+      ctx.moveTo(x + ox, y);
+      ctx.lineTo(x + ox + dx, y - l);
+      ctx.moveTo(x + ox, y + G);
+      ctx.lineTo(x + ox + dx, y + G - l);
+      ctx.stroke();
+    }
+  }
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+const schirm = (farbe) => verschmelze([
+  { geo: stab([0, 0, 0], [0.12, 2.2, 0], 0.03), unten: '#e9e4d8' },
+  { geo: new T.ConeGeometry(1.35, 0.55, 8, 1, true).rotateZ(-0.05).translate(0.12, 2.15, 0), farbe: (x, y, w) => (Math.floor((Math.atan2(w, x - 0.12) / Math.PI + 1) * 4) % 2 ? farbe : '#ffffff') },
+  { geo: kiste(0.62, 0.1, 1.7, -0.9, 0.3, 0), unten: '#ffffff', oben: farbe }, { geo: kiste(0.6, 0.08, 0.6, 0, 0, 0).rotateX(-0.8).translate(-0.9, 0.5, -0.95), unten: farbe },
+]);
+
+/** Bunte Wimpel quer über die Straße. */
+function wimpelkette() {
+  const teile = [-5.6, 5.6].map((x) => ({ geo: stab([x, -0.3, 0], [x, 6.2, 0], 0.07), unten: '#8a8f92' }));
+  const farben = ['#e2493f', '#f2c230', '#2f9fb0', '#ffffff', '#7fae4a'];
+  const hoch = (x) => 6.1 - 1.1 * (1 - (x / 5.6) ** 2);
+  for (let i = 0; i < 16; i++) {
+    const x = -5.6 + i * 0.7;
+    teile.push({ geo: stab([x, hoch(x), 0], [x + 0.7, hoch(x + 0.7), 0], 0.012, 0.012, 3), unten: '#f0f0f0' });
+    teile.push({ geo: new T.ConeGeometry(0.24, 0.55, 3).scale(1, 1, 0.08).rotateX(Math.PI).translate(x + 0.35, hoch(x + 0.35) - 0.28, 0), unten: farben[i % 5] });
+  }
+  return verschmelze(teile);
+}
+
+/** Altes Stadttor mit Durchfahrt. */
+function stadttor() {
+  const teile = [];
+  const stein = (x, y) => (Math.sin(Math.floor(y * 1.4) * 7.1 + Math.floor(x * 0.9) * 3.3) > 0.2 ? '#d3b081' : '#c29c6c');
+  for (const x of [-1, 1]) {
+    teile.push({ geo: new T.BoxGeometry(4, 9, 3.4, 4, 9, 1).translate(x * 6.1, 4, 0), farbe: stein });
+    for (const o of [-1.4, 0, 1.4]) teile.push({ geo: kiste(0.8, 0.9, 3.4, x * 6.1 + o, 8.9, 0), unten: '#c9a878' });
+    teile.push({ geo: new T.BoxGeometry(16, 4.2, 1.2, 12, 4, 1).translate(x * 16, 1.6, 0), farbe: stein });
+  }
+  for (let i = 0; i < 9; i++) {
+    const w = ((i + 0.5) / 9) * Math.PI;
+    teile.push({ geo: kiste(1.7, 1.0, 3.2).rotateZ(w - Math.PI / 2).translate(Math.cos(w) * 4.6, 3.4 + Math.sin(w) * 2.6, 0), unten: i % 2 ? '#e0c698' : '#cfae7c' });
+  }
+  teile.push({ geo: new T.BoxGeometry(9, 2.4, 3, 6, 3, 1).translate(0, 7.5, 0), farbe: stein });
+  for (let x = -3.6; x <= 3.7; x += 1.45) teile.push({ geo: kiste(0.8, 0.8, 3.1, x, 9.0, 0), unten: '#c9a878' });
+  teile.push({ geo: kiste(1.5, 1.7, 0.1, 0, 7.5, 1.6), unten: '#b83227' }, { geo: kiste(0.5, 1.7, 0.12, 0, 7.5, 1.62), unten: '#f2e7cf' });
+  return verschmelze(teile);
+}
+
 /** Was sich alle Abschnitte teilen (nur einmal gebaut). */
 export function baueVorrat() {
   return {
-    boden: new T.MeshLambertMaterial({ vertexColors: true }),
+    boden: new T.MeshLambertMaterial({ vertexColors: true, map: bodenBild() }),
     strasse: new T.MeshLambertMaterial({ map: strassenBild() }),
-    ding: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    ding: DING,
+    // Wind: Gras zittert, Bäume wiegen sich
+    pflanze: bewegt(`
+      float wind = sin(zeit * 1.3 + phase) + 0.5 * sin(zeit * 2.9 + phase * 2.3);
+      transformed.x += wind * (0.011 * max(position.y, 0.0) + 0.035 * smoothstep(0.05, 0.5, position.y));
+      transformed.z += 0.6 * wind * 0.011 * max(position.y, 0.0);`),
+    jubel: bewegt('transformed.y += pow(abs(sin(zeit * 3.4 + phase * 4.0)), 2.0) * 0.16; transformed.x += sin(zeit * 6.0 + phase) * 0.05 * smoothstep(1.4, 2.0, position.y);'),
+    schwimmt: bewegt('transformed.y += sin(zeit * 1.1 + phase) * 0.05;'),
+    fleck: new T.MeshBasicMaterial({ map: schattenBild(), transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    bau: baueMaterialien(),
+    schatten: new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
+    birke: verschmelze([
+      { geo: stab([0, -0.2, 0], [0.1, 5.4, 0], 0.13, 0.06), farbe: (x, y) => (Math.sin(y * 9) > 0.55 ? '#3a3833' : '#ece9e0') },
+      { geo: new T.IcosahedronGeometry(1.25, 1).scale(0.85, 1.7, 0.85).translate(0.1, 4.8, 0), unten: '#b98f2c', oben: '#f0cf5c' },
+      { geo: new T.IcosahedronGeometry(0.7, 0).translate(0.65, 3.4, 0.2), unten: '#a9872c', oben: '#e0b948' },
+    ]),
+    lavendel: verschmelze([
+      { geo: new T.IcosahedronGeometry(0.5, 0).scale(1, 0.6, 1.5).translate(0, 0.22, 0), unten: '#6f7d55', oben: '#8a6fc0' },
+      ...[0, 1, 2, 3, 4].map((i) => ({ geo: new T.ConeGeometry(0.1, 0.46, 3, 1, true).rotateZ((i % 3 - 1) * 0.35).translate((i % 3 - 1) * 0.26, 0.55, (i > 2 ? 1 : -1) * 0.32), unten: '#6f56a8', oben: '#a98be0' })),
+    ]),
+    schilf: verschmelze([0, 1, 2, 3, 4, 5].map((i) => ({ geo: new T.ConeGeometry(0.035, 1.7 + (i % 3) * 0.3, 3, 1, true).translate(0, 0.8, 0).rotateZ((i - 2.5) * 0.09).translate((i - 2.5) * 0.14, 0, (i % 2) * 0.2), unten: '#7d8f4c', oben: '#d9c98a' }))),
+    pilz: verschmelze([
+      { geo: stab([0, 0, 0], [0, 0.2, 0], 0.045, 0.035), unten: '#f4efe2' }, { geo: new T.SphereGeometry(0.15, 8, 5, 0, 6.29, 0, 1.6).scale(1, 0.75, 1).translate(0, 0.17, 0), farbe: (x, y, w) => (Math.sin(x * 60) * Math.sin(w * 55) > 0.55 ? '#ffffff' : '#d23a2a') },
+    ]),
+    felsen: verschmelze([
+      { geo: new T.IcosahedronGeometry(1.3, 1).scale(1.2, 0.85, 1).translate(0, 0.45, 0), farbe: (x, y, w) => ['#7d7f7d', '#959792', '#aeb0aa', '#8c9a78'][Math.floor(Math.abs(Math.sin(x * 5 + y * 9 + w * 3)) * 3.99)] },
+      { geo: new T.IcosahedronGeometry(0.6, 0).translate(1.5, 0.2, 0.5), unten: '#7d7f7d', oben: '#a4a6a0' },
+    ]),
+    holzstapel: verschmelze([0, 1, 2, 3, 4, 5].map((i) => { const [x, y] = [[-0.6, 0.28], [0, 0.28], [0.6, 0.28], [-0.3, 0.8], [0.3, 0.8], [0, 1.3]][i]; return { geo: new T.CylinderGeometry(0.29, 0.29, 4, 9).rotateX(Math.PI / 2).translate(x, y, 0), farbe: (a, b, c) => (Math.abs(c) > 1.95 ? '#dcb980' : '#6e523a') }; })),
+    heuballen: verschmelze([{ geo: new T.CylinderGeometry(0.75, 0.75, 1.25, 14).rotateZ(Math.PI / 2).translate(0, 0.72, 0), farbe: (x, y) => (Math.abs(x) > 0.6 ? '#c9a64c' : Math.sin(y * 20) > 0 ? '#dcbc62' : '#e8cd7c') }]),
+    fass: verschmelze([[-0.5, 0.35], [0.35, 0.35], [-0.08, 1.0]].map(([x, y]) => ({ geo: new T.CylinderGeometry(0.36, 0.36, 1.0, 10).rotateX(Math.PI / 2).translate(x, y, 0), farbe: (a, b, c) => (Math.abs(c) > 0.49 ? '#a87a4a' : '#7a5232') }))),
+    zaun: verschmelze([
+      { geo: kiste(0.13, 1.15, 0.13, 0, 0.5, 0), unten: '#7a5f45', oben: '#a98a68' },
+      ...[0.45, 0.85].map((y) => ({ geo: kiste(0.06, 0.12, 3.05, 0, y, 0), unten: '#94755a' })),
+    ]),
+    mauer: verschmelze([{ geo: new T.BoxGeometry(0.5, 0.95, 5.05, 1, 3, 8).translate(0, 0.35, 0), farbe: (x, y, w) => ['#b39c78', '#c9b28c', '#a08a6a', '#d6c29e'][Math.floor(Math.abs(Math.sin(Math.floor(w * 1.6) * 5.3 + Math.floor(y * 3) * 9.1)) * 3.99)] }]),
+    leitplanke: verschmelze([
+      { geo: kiste(0.1, 0.8, 0.12, 0, 0.35, 0), unten: '#8f979c' }, { geo: kiste(0.06, 0.13, 4.05, 0.07, 0.72, 0), unten: '#cfd5d8' }, { geo: kiste(0.06, 0.13, 4.05, 0.07, 0.52, 0), unten: '#b3babe' },
+    ]),
+    laterne: verschmelze([
+      { geo: stab([0, -0.2, 0], [0, 3.5, 0], 0.07, 0.04), unten: '#23292e' }, { geo: kiste(0.34, 0.42, 0.34, 0, 3.7, 0), unten: '#fff0c0' }, { geo: new T.ConeGeometry(0.32, 0.28, 4).rotateY(Math.PI / 4).translate(0, 4.05, 0), unten: '#23292e' },
+      { geo: kugel(0.3, 0, 2.5, 0.25), farbe: (x, y, w) => (Math.sin(x * 40 + y * 31) > 0 ? '#e2493f' : '#5d8a3a') },
+    ]),
+    bank: verschmelze([
+      { geo: kiste(1.7, 0.07, 0.45, 0, 0.46, 0), unten: '#9a6d46' }, { geo: kiste(1.7, 0.42, 0.06, 0, 0.8, -0.24), unten: '#a97a50' },
+      ...[-0.7, 0.7].map((x) => ({ geo: kiste(0.08, 0.5, 0.42, x, 0.22, 0), unten: '#3a4046' })),
+    ]),
+    fischerboot: verschmelze([
+      { geo: new T.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1.7, 1.7, 4.6).translate(0, 0.75, 0), farbe: (x, y) => (y > 0.5 ? '#ffffff' : '#2f7fb5') },
+      ...[-0.8, 0.5].map((w) => ({ geo: kiste(1.35, 0.08, 0.35, 0, 0.68, w), unten: '#b98a58' })),
+    ]),
+    schwan: verschmelze([
+      { geo: kugel(0.34, 0, 0.14, 0).scale(0.8, 0.75, 1.5), unten: '#e9edf0', oben: '#ffffff' }, { geo: stab([0, 0.2, -0.36], [0, 0.72, -0.44], 0.07, 0.045), unten: '#ffffff' },
+      { geo: kugel(0.08, 0, 0.75, -0.48), unten: '#ffffff' }, { geo: new T.ConeGeometry(0.035, 0.17, 5).rotateX(-Math.PI / 2 - 0.2).translate(0, 0.73, -0.6), unten: '#e8772c' },
+    ]),
+    schirmRot: schirm('#e2493f'),
+    schirmBlau: schirm('#2f8fc5'),
+    schirmGelb: schirm('#f2c230'),
+    schaf: tierForm('schaf'),
+    wimpel: wimpelkette(),
+    tor: stadttor(),
+    ...Object.fromEntries(zuschauerFormen().map((f, i) => [`mensch${i}`, f])),
     tanne: verschmelze([
       { geo: new T.CylinderGeometry(0.16, 0.24, 1.6, 5, 1, true).translate(0, 0.6, 0), unten: '#4a3a2c', oben: '#5b4836' },
       { geo: kegel(2.1, 3.4, 1.0), unten: '#1f3f30', oben: '#3a6a48' },
@@ -232,12 +360,7 @@ export function baueVorrat() {
     blumeGelb: blume('#ffd84a'),
     blumeWeiss: blume('#fdfdf6'),
     blumeRot: blume('#e8604c'),
-    kuh: verschmelze([
-      { geo: new T.BoxGeometry(0.62, 0.72, 1.6).translate(0, 1.05, 0), unten: '#e9e2d6', oben: '#7a5136' },
-      { geo: new T.BoxGeometry(0.34, 0.38, 0.55).translate(0, 1.32, 1.02), unten: '#f3ece0', oben: '#7a5136' },
-      ...[[-0.22, 0.6], [0.22, 0.6], [-0.22, -0.6], [0.22, -0.6]].map(([x, y]) => (
-        { geo: new T.BoxGeometry(0.14, 0.75, 0.14).translate(x, 0.36, y), unten: '#e9e2d6', oben: '#8a6246' })),
-    ]),
+    kuh: tierForm('kuh'),
     landhaus: haus({ breite: 8.5, tiefe: 6.5, wand: ['#d9a868', '#ecc98e'], dach: '#b5613c', laden: '#5d6b4a' }),
     strandhaus: haus({ breite: 7, tiefe: 6, wand: ['#eef0ec', '#ffffff'], dach: '#dfe3e0', dachArt: 'flach', laden: '#2f7fb5', hoehe: 4.8 }),
     kirche: verschmelze([
@@ -267,6 +390,7 @@ export function baueVorrat() {
 /** Farben einer Welt einmal umrechnen. */
 export function bodenFarben(welt) {
   return {
+    fels: new T.Color(welt.ferne === 'huegel' ? '#b09a74' : '#8b8980'),
     wiese: welt.wiese.map((f) => new T.Color(f)),
     waldboden: new T.Color(welt.waldboden),
     ufer: new T.Color(welt.ufer),
@@ -286,34 +410,8 @@ function bodenFarbe(ort, s, quer, hoehe, c) {
   c.lerp(waldboden, walddichte(ort, s, quer) * 0.75);
   if (quer < 0 && ort.welt.wasser) c.lerp(ufer, 1 - stufe(SEE_HOEHE + 0.2, SEE_HOEHE + (ort.welt.ferne === 'insel' ? 3 : 1.3), hoehe));
   if (Math.abs(quer) < 4.5) c.lerp(ufer, 0.35);
+  c.lerp(ort.farben.fels, felsAnteil(ort, s, quer) * (0.75 + 0.25 * n));
   return c;
-}
-
-/** Band aus Querreihen als Netz; punkt(i, j) liefert den Ort. */
-function flaeche(reihen, spalten, punkt, farbe, uv) {
-  const orte = [];
-  const farben = [];
-  const uvs = [];
-  const index = [];
-  for (let i = 0; i < reihen; i++) {
-    for (let j = 0; j < spalten; j++) {
-      const p = punkt(i, j);
-      orte.push(p.x, p.y, p.z);
-      if (farbe) { const c = farbe(i, j, p); farben.push(c.r, c.g, c.b); }
-      if (uv) uvs.push(...uv(i, j));
-      if (i < reihen - 1 && j < spalten - 1) {
-        const a = i * spalten + j;
-        index.push(a, a + 1, a + spalten, a + 1, a + spalten + 1, a + spalten);
-      }
-    }
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(orte, 3));
-  if (farbe) g.setAttribute('color', new T.Float32BufferAttribute(farben, 3));
-  if (uv) g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
 }
 
 export class Abschnitt {
@@ -340,7 +438,8 @@ export class Abschnitt {
     const c = new T.Color();
     this._netz(flaeche(reihen, quer.length,
       (i, j) => { const s = s0 + i * SCHRITT; return punkt(s, quer[j], boden(s, quer[j])); },
-      (i, j, p) => bodenFarbe(ort, (s0 + i * SCHRITT) % kurs.laenge, quer[j], p.y, c)), vorrat.boden);
+      (i, j, p) => bodenFarbe(ort, (s0 + i * SCHRITT) % kurs.laenge, quer[j], p.y, c),
+      (i, j) => [quer[j] / 5, (i * SCHRITT) / 5]), vorrat.boden);
     this._netz(flaeche(reihen, 2,
       (i, j) => { const s = s0 + i * SCHRITT; return punkt(s, j ? HALBE_STRASSE : -HALBE_STRASSE, kurs.hoehe(s) + 0.02); },
       null, (i, j) => [j, (i * SCHRITT) / 10]), vorrat.strasse);
@@ -349,7 +448,24 @@ export class Abschnitt {
     const z = wuerfel(platz + 1);
     const liste = {};
     const setze = (art, s, q, groesse = 1, drehung = z() * 6.28, tiefer = 0.15) => {
-      (liste[art] ??= []).push({ p: punkt(s, q, boden(s, q) - tiefer), groesse, drehung, ton: 0.82 + z() * 0.36 });
+      if (gesperrt(welt, s, q)) return;
+      (liste[art] ??= []).push({ p: punkt(s, q, boden(s, q) - tiefer), groesse, drehung, ton: 0.8 + z() * 0.36, warm: z() });
+      if (BAEUME[art] && Math.abs(q) < 75) wirfSchatten(art, s, q, groesse);
+    };
+    // Schatten liegt vom Baum weg in Sonnenrichtung flach auf dem Hang
+    const wirfSchatten = (art, s, q, groesse) => {
+      const [breit, hoch] = BAEUME[art];
+      const l = Math.hypot(SONNE.x, SONNE.z);
+      const r = kurs.richtung(s);
+      const [dx, dz] = [-SONNE.x / l, -SONNE.z / l];
+      const weit = hoch * groesse * 0.5;
+      const ds = (dx * Math.sin(r) - dz * Math.cos(r)) * weit;
+      const dq = (dx * Math.cos(r) + dz * Math.sin(r)) * weit;
+      const h = (a, b) => (Math.abs(b) < 3.8 ? kurs.hoehe(a) + 0.03 : boden(a, b));
+      const mitte = punkt(s + ds, q + dq, h(s + ds, q + dq) + 0.12);
+      const spitze = punkt(s + ds * 2, q + dq * 2, h(s + ds * 2, q + dq * 2) + 0.12);
+      if (Math.abs(spitze.y - mitte.y) > weit * 0.7) return; // zu steil
+      (liste.schatten ??= []).push({ p: mitte, drehung: Math.atan2(dx, dz), kippen: -Math.atan2(spitze.y - mitte.y, weit), mass: [breit * groesse, 1, hoch * groesse * 1.15] });
     };
     const trocken = (s, q, h = 0.8) => !welt.wasser || q > 0 || boden(s, q) > SEE_HOEHE + h;
     const zurStrasse = (s, q) => -kurs.richtung(s) - Math.sign(q) * (Math.PI / 2);
@@ -378,16 +494,50 @@ export class Abschnitt {
     const frei = (s, q) => besetzt.every(([a, b]) => Math.abs(a - s) > 9 || Math.abs(b - q) > 9);
 
     // Felder in Reihen neben der Straße
+    // Bauwerke
+    const netz = (geo, material) => this._netz(geo, material);
+    for (const b of welt.bruecken ?? []) {
+      if (b.bei >= s0 && b.bei < s0 + LAENGE) baueBruecke(ort, { ...b, gelaende: boden }, punkt, netz, vorrat.bau);
+    }
+    for (const t of welt.tunnel ?? []) {
+      if (t.bei >= s0 && t.bei < s0 + LAENGE) baueTunnel(ort, { ...t, gelaende: boden }, punkt, netz, vorrat.bau);
+    }
+    const querUeber = (form, s, material = vorrat.ding) => {
+      const m = new T.Mesh(vorrat[form], material);
+      m.position.copy(punkt(s, 0, kurs.hoehe(s)));
+      m.rotation.y = -kurs.richtung(s);
+      this.gruppe.add(m);
+    };
+    for (const t of welt.tore ?? []) {
+      if (t < s0 || t >= s0 + LAENGE) continue;
+      querUeber('tor', t);
+      for (const q of [-24, -15, -7, 7, 15, 24]) besetzt.push([t, q]);
+    }
+    if (mitte.wimpel) for (const l of [20, 62]) if (!gesperrt(welt, s0 + l, 5)) querUeber('wimpel', s0 + l, vorrat.pflanze);
+
+    // Entlang der Straße: Zäune, Mauern, Laternen
+    const laengs = (art, schritt, q, seiten) => {
+      for (let l = schritt / 2; l < LAENGE; l += schritt) {
+        for (const seite of seiten) if (frei(s0 + l, seite * q)) setze(art, s0 + l, seite * q, 1, -kurs.richtung(s0 + l) + (seite > 0 ? Math.PI : 0), 0.05);
+      }
+    };
+    if (mitte.zaun) laengs('zaun', 3, 6.2, [1]);
+    if (mitte.mauer) laengs('mauer', 5, 5.6, [-1, 1]);
+    if (mitte.leitplanke) laengs('leitplanke', 4, 4.25, [-1]);
+    if (mitte.laternen) laengs('laterne', 25, 5, [-1, 1]);
+
     const imFeld = (s, q) => abschnittBei(id, s).feld && Math.abs(q) > 7 && Math.abs(q) < 36;
     if (mitte.feld) {
       const rebe = mitte.feld === 'rebe';
-      for (let l = 0; l < LAENGE; l += rebe ? 2.5 : 2) {
+      const lavendel = mitte.feld === 'lavendel';
+      for (let l = 0; l < LAENGE; l += rebe ? 2.5 : lavendel ? 1.7 : 2) {
         for (let r = 0; r < (rebe ? 10 : 8); r++) {
           for (const seite of [-1, 1]) {
             const s = s0 + l;
             const q = seite * (8 + r * (rebe ? 2.8 : 1.9));
             if (abschnittBei(id, s).feld !== mitte.feld || !frei(s, q)) continue;
             if (rebe) setze('rebe', s, q, 1, -kurs.richtung(s), 0.05);
+            else if (lavendel) setze('lavendel', s, q, 1.05, -kurs.richtung(s), 0.05);
             else setze('sonnenblume', s + z() * 0.8, q + z() * 0.7, 0.85 + z() * 0.35, 0.6 + z() * 0.5, 0);
           }
         }
@@ -402,6 +552,44 @@ export class Abschnitt {
       let los = z();
       const art = (mix.find(([, anteil]) => (los -= anteil) <= 0) ?? mix[0])[0];
       setze(art, s, q, 0.65 + z() * (art === 'tanne' ? 0.95 : 0.6));
+    }
+    // Kleine Dinge am Rand; viele je Abschnitt = Wert aus welten.js
+    const streue = (name, arten, qVon, qBis, { seite = 0, groesse = [0.9, 0.3], schau = false, tiefer = 0.05 } = {}) => {
+      const n = wertBei(id, s0 + LAENGE / 2, name);
+      for (let i = 0; i < n; i++) {
+        const s = irgendwo();
+        const q = (seite || (z() < 0.5 ? -1 : 1)) * (qVon + z() * (qBis - qVon));
+        const art = Array.isArray(arten) ? arten[Math.floor(z() * arten.length)] : arten;
+        const [g, dreh] = [groesse[0] + z() * groesse[1], schau ? zurStrasse(s, q) + (z() - 0.5) * 0.5 : z() * 6.28];
+        if (trocken(s, q, 0.4) && frei(s, q) && !imFeld(s, q)) setze(art, s, q, g, dreh, tiefer);
+      }
+    };
+    streue('felsen', 'felsen', 8, 45, { groesse: [0.5, 1.2], tiefer: 0.2 });
+    streue('pilze', 'pilz', 5, 9, { groesse: [0.8, 1] });
+    streue('holzstapel', 'holzstapel', 9, 13, { seite: 1, groesse: [0.9, 0.2] });
+    streue('heuballen', 'heuballen', 12, 45);
+    streue('faesser', 'fass', 6.5, 9, { schau: true });
+    streue('baenke', 'bank', 6, 8, { schau: true, groesse: [1, 0] });
+    streue('schirme', ['schirmRot', 'schirmBlau', 'schirmGelb'], 11, 30, { seite: -1 });
+    streue('boote', 'fischerboot', 11, 26, { seite: -1 });
+    streue('schafe', 'schaf', 9, 38, { seite: 1 });
+    // Zuschauer: am dichtesten rund um Start und Ziel
+    const amZiel = platz === 0 || platz === proRunde - 1;
+    const leute = platz === 0 || amZiel ? 34 : mitte.zuschauer > 20 ? 2 : mitte.zuschauer ?? 0;
+    for (let i = 0; i < leute; i++) {
+      const s = amZiel ? (platz === 0 ? s0 + 2 + z() ** 1.5 * 55 : s0 + LAENGE - 2 - z() ** 1.5 * 55) : irgendwo();
+      const q = (z() < 0.5 ? -1 : 1) * (4.7 + z() * 1.5);
+      // Modelle schauen nach −z, also um 180° gedreht zur Straße
+      if (frei(s, q)) setze(`mensch${Math.floor(z() * 4)}`, s, q, 0.92 + z() * 0.14, zurStrasse(s, q) + Math.PI + (z() - 0.5) * 0.7, 0.02);
+    }
+    if (welt.wasser) {
+      for (let i = 0; i < 60; i++) {
+        const s = irgendwo();
+        const q = -(16 + z() * 60);
+        const tief = SEE_HOEHE - boden(s, q);
+        if (i < wert(s, 'schilf') && tief > -0.5 && tief < 0.9) setze('schilf', s, q, 0.8 + z() * 0.6);
+        if (i < wert(s, 'schwaene') && tief > 0.8 && !gesperrt(welt, s, q)) (liste.schwan ??= []).push({ p: punkt(s, q, SEE_HOEHE), groesse: 0.9 + z() * 0.5, drehung: z() * 6.28 });
+      }
     }
     for (let l = 0; l < LAENGE; l += 12.5) {
       const s = s0 + l + 6;
@@ -430,7 +618,7 @@ export class Abschnitt {
     }
     for (let l = 0; l < LAENGE; l += 25) {
       if (platz === 0 && l === 0) continue; // dort steht der Zielbogen
-      for (const seite of [-1, 1]) setze('pfosten', s0 + l, seite * 4.3, 1, -kurs.richtung(s0 + l), 0);
+      for (const seite of mitte.leitplanke ? [1] : [-1, 1]) setze('pfosten', s0 + l, seite * 4.3, 1, -kurs.richtung(s0 + l), 0);
     }
     if (platz === 0) {
       const bogen = vorrat.zielbogen.clone();
@@ -445,11 +633,17 @@ export class Abschnitt {
     const v = new T.Vector3();
     for (const [art, orte] of Object.entries(liste)) {
       if (!orte.length) continue;
-      const bild = new T.InstancedMesh(vorrat[art], vorrat.ding, orte.length);
+      const material = art === 'schatten' ? vorrat.fleck : art === 'schwan' ? vorrat.schwimmt : art.startsWith('mensch') ? vorrat.jubel
+        : PFLANZEN.has(art) ? vorrat.pflanze : vorrat.ding;
+      const bild = new T.InstancedMesh(vorrat[art], material, orte.length);
+      const baum = !!BAEUME[art];
       orte.forEach((o, i) => {
-        q.setFromEuler(e.set(0, o.drehung, 0));
-        bild.setMatrixAt(i, m.compose(o.p, q, v.setScalar(o.groesse)));
-        if (!OHNE_TON.has(art)) bild.setColorAt(i, c.setRGB(o.ton, o.ton, o.ton * 0.94));
+        q.setFromEuler(e.set(o.kippen ?? 0, o.drehung, 0, 'YXZ'));
+        if (o.mass) v.set(...o.mass);
+        else v.setScalar(o.groesse);
+        if (baum) v.y *= 0.88 + o.warm * 0.34; // kein Baum wie der andere
+        bild.setMatrixAt(i, m.compose(o.p, q, v));
+        if (!BUNT.has(art)) bild.setColorAt(i, c.setRGB(o.ton * (0.94 + o.warm * 0.16), o.ton, o.ton * (0.98 - o.warm * 0.14)));
       });
       bild.computeBoundingSphere();
       bild.userData.sicht = SICHTWEITE[art] ?? Infinity;

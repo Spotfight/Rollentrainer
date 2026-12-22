@@ -6,12 +6,16 @@ import * as T from '../lib/three.js';
 import { Abschnitt, baueVorrat, bodenFarben, LAENGE } from './abschnitt.js';
 import { baueFernland, baueHimmel, baueSee, SONNE } from './ferne.js';
 import { Fahrer } from './fahrer.js';
+import { Leben } from './leben.js';
+import { ZEIT } from './formen.js';
+import { tunnelTiefe } from './bauwerke.js';
 import { gueltigeWelt, kursVon, WELTEN } from './welten.js';
 
 const SICHT = 10;            // Abschnitte nach vorn
 const KAMERA_ABSTAND = 4.0;   // hinter dem Fahrer
 const KAMERA_HOEHE = 2.05;
 const SPUR = 1.5;            // rechte Fahrspur
+const SPUR_UEBERHOLEN = 0.7;
 const MIN_BILD_MS = 14;      // höchstens ca. 60 Bilder pro Sekunde
 const PRUEF_MS = 2500;       // so oft wird die Geschwindigkeit bewertet
 const STUFEN = [1.5, 1.2, 1, 0.8, 0.65]; // Bildpunkte pro CSS-Punkt
@@ -44,6 +48,7 @@ export class Welt {
     this.szene.add(this.fahrer.gruppe);
     this.abschnitte = new Map();
     this.neigung = 0;
+    this.spur = SPUR;
     this._wechsle(this.quelle().welt);
   }
 
@@ -64,6 +69,10 @@ export class Welt {
         o.material?.dispose();
       });
     }
+    if (this.leben) {
+      this.szene.remove(this.leben.gruppe);
+      this.leben.entsorge();
+    }
     const welt = WELTEN[id];
     this.kurs = kursVon(id);
     this.ort = { id, welt, kurs: this.kurs, farben: bodenFarben(welt) };
@@ -73,6 +82,8 @@ export class Welt {
     this.see = welt.wasser ? baueSee(welt) : null;
     this.szene.add(this.himmel, this.fernland);
     if (this.see) this.szene.add(this.see);
+    this.leben = new Leben(this.ort);
+    this.szene.add(this.leben.gruppe);
     this.wunsch = wunsch;
     this.s = this.quelle().strecke;
   }
@@ -139,13 +150,21 @@ export class Welt {
     const fehler = strecke - this.s;
     this.s = Math.abs(fehler) > 60 ? strecke : Math.max(0, this.s + tempo * dt + fehler * Math.min(1, dt * 1.2));
 
+    ZEIT.value = (ZEIT.value + dt) % 3600;
+    this.leben.sparsam = this.stufe >= 3;
+    this.leben.bewege(dt, this.s, tempo);
+    // Zum Überholen sanft zur Mitte ausscheren
+    const alt = this.spur;
+    this.spur += ((this.leben.ausweichen ? SPUR_UEBERHOLEN : SPUR) - this.spur) * Math.min(1, dt * 1.6);
+    const schwenk = dt ? (this.spur - alt) / dt : 0;
+
     // f = Fahrer, s = Kamera ein Stück dahinter
     const f = this.s;
     const s = f - KAMERA_ABSTAND;
     const mitte = kurs.lage(s);
     const r = kurs.richtung(s);
-    const kx = mitte.x + Math.cos(r) * SPUR;
-    const kz = mitte.z + Math.sin(r) * SPUR;
+    const kx = mitte.x + Math.cos(r) * this.spur;
+    const kz = mitte.z + Math.sin(r) * this.spur;
     this._abschnitte(Math.floor(s / LAENGE), kx, kz);
 
     const y = kurs.hoehe(s) + KAMERA_HOEHE;
@@ -159,9 +178,11 @@ export class Welt {
     this.neigung += (-Math.atan((tempo * tempo * kurve) / 9.81) - this.neigung) * Math.min(1, dt * 3);
     const ort = kurs.lage(f);
     const g = this.fahrer.gruppe;
-    g.position.set(ort.x + Math.cos(rf) * SPUR - kx, kurs.hoehe(f) + 0.02, ort.z + Math.sin(rf) * SPUR - kz);
+    g.position.set(ort.x + Math.cos(rf) * this.spur - kx, kurs.hoehe(f) + 0.02, ort.z + Math.sin(rf) * this.spur - kz);
     g.rotation.set(Math.atan(kurs.steigung(f) / 100), -rf, 0, 'YXZ');
-    this.fahrer.bewege(dt, tempo, kadenz, this.neigung);
+    this.fahrer.bewege(dt, tempo, kadenz, this.neigung - schwenk * 0.12);
+    this.fahrer.setzeLicht(1 - 0.5 * tunnelTiefe(this.ort, f));
+    this.leben.gruppe.position.set(-kx, 0, -kz);
 
     this.fernland.position.set(kurs.mitte.x - kx, 0, kurs.mitte.z - kz);
     if (this.see) {

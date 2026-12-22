@@ -21,7 +21,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '5.2';
+const VERSION = '5.3';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -97,12 +97,33 @@ let weltGewuenscht = false;
 function weltAufgeben(text) {
   einstellungen.setze({ welt3d: false });
   weltSchalten(false);
-  welt = null;
-  weltLaden = null;
-  // Ein neuer Versuch braucht eine frische Zeichenfläche.
-  $('welt').replaceWith($('welt').cloneNode());
+  weltVerwerfen();
   melde(text, 'fehler');
 }
+
+/** Welt vergessen; ein neuer Versuch braucht eine frische Zeichenfläche. */
+function weltVerwerfen() {
+  welt = null;
+  weltLaden = null;
+  $('welt').replaceWith($('welt').cloneNode());
+}
+
+/** Lädt und baut die 3D-Welt, nur beim ersten Mal. */
+function weltHolen() {
+  weltLaden ??= import('./welt/welt.js').then(({ Welt }) => new Welt(
+    $('welt'),
+    () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0, kadenz: fahrt?.laeuft ? geraete.aktuell().kadenz ?? 0 : 0, welt: fahrt?.welt ?? einstellungen.lies('welt') }),
+    () => (weltGewuenscht ? weltAufgeben : weltVerwerfen)('Die 3D-Landschaft läuft auf diesem Gerät nicht flüssig und ist jetzt aus. Deine Fahrt geht normal weiter.'),
+  ));
+  return weltLaden;
+}
+
+// Schon auf der Startseite in Ruhe vorbereiten, dann geht der Fahrtstart schneller.
+// Klappt es nicht, kommt die Meldung erst beim Fahren.
+setTimeout(() => {
+  if (!einstellungen.lies('welt3d') || weltLaden) return;
+  (window.requestIdleCallback ?? setTimeout)(() => { if (!weltLaden) weltHolen().catch(() => { if (!weltGewuenscht) weltLaden = null; }); });
+}, 1800);
 
 /** Welt zeigen und fahren lassen – oder anhalten, damit sie keinen Akku kostet. */
 async function weltSchalten(an) {
@@ -115,12 +136,7 @@ async function weltSchalten(an) {
     return;
   }
   try {
-    weltLaden ??= import('./welt/welt.js').then(({ Welt }) => new Welt(
-      $('welt'),
-      () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0, kadenz: fahrt?.laeuft ? geraete.aktuell().kadenz ?? 0 : 0, welt: fahrt?.welt ?? einstellungen.lies('welt') }),
-      () => weltAufgeben('Die 3D-Landschaft läuft auf diesem Gerät nicht flüssig und ist jetzt aus. Deine Fahrt geht normal weiter.'),
-    ));
-    welt = await weltLaden;
+    welt = await weltHolen();
     if (!weltGewuenscht) return; // inzwischen wieder weg
     $('welt').hidden = false;
     welt.start();

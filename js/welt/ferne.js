@@ -4,7 +4,7 @@
 import * as T from '../lib/three.js';
 import { rauschen, wolkig, stufe } from './zufall.js';
 
-export const SEE_HOEHE = -3;
+import { SEE_HOEHE } from './bauwerke.js';
 export const SONNE = new T.Vector3(-0.8, 0.5, 0.22).normalize();
 
 /** Himmel als einmal gemaltes Bild; unten gespiegelt, damit der See ihn zeigt. */
@@ -96,6 +96,12 @@ const FERNLAND = {
     return TIEF + stufe(1300, 2000, -quer) * stufe(0.6, 0.78, rauschen(x / 900 + 21, z / 900 + 8)) * (90 + 260 * grate(x, z));
   },
 };
+
+/** Höhe des Fernlands an einem Weltort (für Seilbahn, Windräder …). */
+export function fernHoehe(welt, kurs, x, z) {
+  const n = kurs.naechste(x, z);
+  return FERNLAND[welt.ferne](x - kurs.mitte.x, z - kurs.mitte.z, n.quer, kurs.hoehe(n.s));
+}
 
 const F = (hex) => new T.Color(hex);
 const FELDER = ['#a9a552', '#c9b862', '#8f9a48', '#d6c072', '#b58f52', '#7f8c45'].map(F);

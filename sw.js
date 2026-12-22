@@ -4,7 +4,7 @@
 // neueste Version (wichtig, solange wir viel ändern). Ohne Internet wird die
 // zuletzt gespeicherte Version genommen. Schriften kommen aus dem Speicher.
 
-const SPEICHER = 'rollentrainer-v9';
+const SPEICHER = 'rollentrainer-v10';
 
 const DATEIEN = [
   './',
@@ -35,6 +35,10 @@ const DATEIEN = [
   './js/welt/ferne.js',
   './js/welt/abschnitt.js',
   './js/welt/fahrer.js',
+  './js/welt/formen.js',
+  './js/welt/bauwerke.js',
+  './js/welt/wesen.js',
+  './js/welt/leben.js',
   './js/welt/welt.js',
   './js/ble/common.js',
   './js/ble/ftms.js',
