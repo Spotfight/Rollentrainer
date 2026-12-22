@@ -143,29 +143,29 @@ function palme() {
   return verschmelze(teile);
 }
 
-function zielbogen() {
+function bogen(text, farbe, kariert = true) {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 128;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#12202b';
   ctx.fillRect(0, 0, 1024, 128);
-  for (let x = 0; x < 6; x++) {
+  for (let x = 0; x < (kariert ? 6 : 0); x++) {
     for (let y = 0; y < 4; y++) {
       ctx.fillStyle = (x + y) % 2 ? '#12202b' : '#f2f5f7';
       ctx.fillRect(x * 32, y * 32, 32, 32);
       ctx.fillRect(1024 - (x + 1) * 32, y * 32, 32, 32);
     }
   }
-  ctx.fillStyle = '#7fd8b0';
+  ctx.fillStyle = kariert ? '#f2f5f7' : farbe;
   ctx.font = '700 84px "Space Grotesk", Inter, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('START · ZIEL', 512, 68);
+  ctx.fillText(text, 512, 68, kariert ? 600 : 960);
   const karte = new T.CanvasTexture(c);
   karte.colorSpace = T.SRGBColorSpace;
   const g = new T.Group();
-  const pfosten = new T.MeshLambertMaterial({ color: '#2fb98a' });
+  const pfosten = new T.MeshLambertMaterial({ color: farbe });
   for (const x of [-4.4, 4.4]) g.add(new T.Mesh(new T.BoxGeometry(0.45, 5.2, 0.45).translate(x, 2.6, 0), pfosten));
   g.add(new T.Mesh(new T.BoxGeometry(9.25, 1.16, 0.4).translate(0, 5.0, 0), new T.MeshLambertMaterial({ map: karte })));
   return g;
@@ -380,7 +380,11 @@ export function baueVorrat() {
       { geo: new T.CylinderGeometry(0.9, 0.9, 1.7, 10).translate(0, 18.2, 0), unten: '#ffe9a0', oben: '#fff6cf' },
       { geo: new T.ConeGeometry(1.35, 1.2, 12).translate(0, 19.6, 0), unten: '#d2453a', oben: '#d2453a' },
     ])),
-    zielbogen: zielbogen(),
+    zielbogen: bogen('START · ZIEL', '#2fb98a'),
+    'sprint-von': bogen('SPRINT · 300 m', '#f2c230', false),
+    'sprint-bis': bogen('SPRINT · ZIEL', '#f2c230'),
+    'berg-von': bogen('BERG · 550 m', '#ff6a5c', false),
+    'berg-bis': bogen('GIPFEL', '#e2493f'),
     huette: verschmelze([
       { geo: new T.BoxGeometry(7, 2, 5.5).translate(0, 0.8, 0), unten: '#d9d4c8', oben: '#ece7db' },
       { geo: new T.BoxGeometry(7, 2.2, 5.5).translate(0, 2.9, 0), unten: '#6d4a30', oben: '#8a6040' },
@@ -518,6 +522,17 @@ export class Abschnitt {
       querUeber('tor', t);
       for (const q of [-24, -15, -7, 7, 15, 24]) besetzt.push([t, q]);
     }
+    for (const w of welt.wertungen) {
+      for (const stelle of ['von', 'bis']) {
+        const s = w[stelle];
+        if (s < s0 || s >= s0 + LAENGE) continue;
+        const b = vorrat[`${w.art}-${stelle}`].clone();
+        b.position.copy(punkt(s, 0, kurs.hoehe(s)));
+        b.rotation.y = -kurs.richtung(s);
+        this.gruppe.add(b);
+        for (const q of [-5, 5]) besetzt.push([s, q]);
+      }
+    }
     if (mitte.wimpel) for (const l of [20, 62]) if (!gesperrt(welt, s0 + l, 5)) querUeber('wimpel', s0 + l, vorrat.pflanze);
 
     // Entlang der Straße: Zäune, Mauern, Laternen
@@ -580,7 +595,7 @@ export class Abschnitt {
     streue('schafe', 'schaf', 9, 38, { seite: 1 });
     // Zuschauer: am dichtesten rund um Start und Ziel
     const amZiel = platz === 0 || platz === proRunde - 1;
-    const leute = platz === 0 || amZiel ? 34 : mitte.zuschauer > 20 ? 2 : mitte.zuschauer ?? 0;
+    const leute = platz === 0 || amZiel ? 5 : mitte.zuschauer ?? 0; // bewusst wenige
     for (let i = 0; i < leute; i++) {
       const s = amZiel ? (platz === 0 ? s0 + 2 + z() ** 1.5 * 55 : s0 + LAENGE - 2 - z() ** 1.5 * 55) : irgendwo();
       const q = (z() < 0.5 ? -1 : 1) * (4.7 + z() * 1.5);

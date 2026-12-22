@@ -1,7 +1,7 @@
 // Profil-Bereich "Dein Look" mit drehender 3D-Vorschau.
 
 import * as einstellungen from '../settings.js';
-import { farbenAus, GOLD, LOOK_NAMEN, LOOK_WAHL, MUSTER } from '../look.js';
+import { belohnungFuer, farbenAus, istFrei, LOOK_NAMEN, LOOK_WAHL, MUSTER, wieFrei } from '../look.js';
 
 const $ = (id) => document.getElementById(id);
 let vorschau = null; // { stopp, zeige }
@@ -22,25 +22,26 @@ export function lookSchliessen() {
 
 function zeichneWahl() {
   const look = einstellungen.lies('look');
-  const gold = einstellungen.lies('goldFrei');
+  const stand = { levelMax: einstellungen.lies('levelMax'), abzeichen: einstellungen.lies('abzeichen') };
+  const zuIst = (teil, wert) => !istFrei(belohnungFuer(teil, wert), stand);
   const farbe = (teil, f) => {
-    const zu = f === GOLD && !gold;
+    const zu = zuIst(teil, f);
     return `<button type="button" class="farbe${look[teil] === f ? ' aktiv' : ''}${zu ? ' zu' : ''}" data-look="${teil}" data-wert="${f}"
-      style="--f:${f}" aria-pressed="${look[teil] === f}" aria-label="${LOOK_NAMEN[teil]} ${f === GOLD ? 'Gold' : f}${zu ? ' (gesperrt)' : ''}">${zu ? '🔒' : ''}</button>`;
+      style="--f:${f}" aria-pressed="${look[teil] === f}" aria-label="${LOOK_NAMEN[teil]} ${belohnungFuer(teil, f)?.name ?? f}${zu ? ' (gesperrt)' : ''}">${zu ? '🔒' : ''}</button>`;
   };
   $('look-wahl').innerHTML = ['trikot', 'muster', 'helm', 'rahmen'].map((teil) => `
     <div class="look-zeile"><span>${LOOK_NAMEN[teil]}</span><div>${teil === 'muster'
-      ? Object.entries(MUSTER).map(([id, name]) => `<button type="button" class="knopf knopf-klein${look.muster === id ? ' aktiv' : ''}" data-look="muster" data-wert="${id}" aria-pressed="${look.muster === id}">${name}</button>`).join('')
+      ? Object.entries(MUSTER).map(([id, name]) => `<button type="button" class="knopf knopf-klein${look.muster === id ? ' aktiv' : ''}${zuIst('muster', id) ? ' zu' : ''}" data-look="muster" data-wert="${id}" aria-pressed="${look.muster === id}">${zuIst('muster', id) ? '🔒 ' : ''}${name}</button>`).join('')
       : LOOK_WAHL[teil].map((f) => farbe(teil, f)).join('')}</div></div>`).join('');
-  $('look-text').textContent = gold
-    ? 'Goldtrikot freigeschaltet: Du hast eine Bestzeit gefahren!'
-    : 'Das Goldtrikot bekommst du, sobald du in einer Welt eine Runde schneller fährst als je zuvor.';
+  $('look-text').textContent = 'Mit 🔒 markierte Teile fährst du dir frei. Tippe darauf, um zu sehen, wie.';
 }
 
 $('look-wahl').addEventListener('click', (e) => {
   const k = e.target.closest('[data-look]');
   if (!k) return;
   if (k.classList.contains('zu')) {
+    const b = belohnungFuer(k.dataset.look, k.dataset.wert);
+    $('look-text').textContent = `${b.name}: ${wieFrei(b)}.`;
     $('look-text').classList.remove('wackelt');
     void $('look-text').offsetWidth; // Animation neu starten
     return $('look-text').classList.add('wackelt');

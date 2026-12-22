@@ -80,7 +80,8 @@ export async function detailAnzeigen(id) {
   $('detail-loeschen').textContent = 'Löschen';
   const runden = fahrt.runden ?? [];
   $('detail-welt').textContent = WELTEN[fahrt.welt]
-    ? WELTEN[fahrt.welt].name + (runden.length ? ` · Runden: ${runden.map(zeitText).join(', ')}` : '') : '';
+    ? WELTEN[fahrt.welt].name + (runden.length ? ` · Runden: ${runden.map(zeitText).join(', ')}` : '')
+      + (fahrt.wertungen ?? []).map((w) => ` · ${WELTEN[fahrt.welt].wertungen.find((x) => x.id === w.id)?.name ?? w.id}: ${zahl(w.sek, 1)} s`).join('') : '';
 
   const andere = alle.filter((f) => f.id !== id && f.demo === fahrt.demo);
   const wahl = $('vergleich-wahl');

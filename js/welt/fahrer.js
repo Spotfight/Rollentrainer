@@ -14,10 +14,11 @@ const HUEFTE = [1.02, 0.24];
 const SCHULTER = [1.43, -0.17];
 const GRIFF = [1.0, -0.5];
 
-const FARBEN = {
+export const FARBEN = {
   trikot: '#2fb98a', trikotDunkel: '#1d7d62', hose: '#1b222b', haut: '#d9a27e',
   helm: '#f4f6f5', helmStreifen: '#2fb98a', rahmen: '#e9edf0', reifen: '#1a1d20',
   metall: '#9aa4ac', schuh: '#f1f3f2', socke: '#ffffff', band: '#20262c', licht: '#ff3524', musterFarbe: '#f7f8f6', brille: '#22303a',
+  wm1: '#2f6fd0', wm2: '#e2392f', wm3: '#22282e', wm4: '#f2d13a', wm5: '#2fa04f',
 };
 
 const OBEN = new T.Vector3(0, 1, 0);
@@ -171,6 +172,18 @@ export class Fahrer {
         ring.scale.x = breit * 1.0;
       }
     }
+    if (muster === 'halb') {
+      const teil = this._stab(0.153, 0.156, 'musterFarbe', o, 16);
+      this._spanne(teil, becken.clone().lerp(ruecken, 0.1), ruecken.clone().lerp(nacken, 0.12));
+      teil.scale.x = 1.12;
+    }
+    if (muster === 'regenbogen') {
+      for (let i = 0; i < 5; i++) {
+        const ring = this._stab(0.158, 0.158, `wm${i + 1}`, o, 16);
+        this._spanne(ring, becken.clone().lerp(ruecken, 0.95 - i * 0.12), becken.clone().lerp(ruecken, 1.07 - i * 0.12));
+        ring.scale.x = 1.13;
+      }
+    }
     if (muster === 'punkte') {
       const achse = new T.Vector3();
       const hinten = new T.Vector3();
@@ -249,6 +262,14 @@ export class Fahrer {
     this.raeder.forEach((r) => fest(r));
     fest(this.oberkoerper);
     fest(this.neigbar, this.oberkoerper, ...this.raeder, ...this.kurbeln, ...this.beine.flatMap((b) => [b.oben, b.unten, b.schuh]));
+  }
+
+  /** Durchsichtig, ohne Schatten und Licht. */
+  alsGeist() {
+    this.gruppe.children.filter((o) => o !== this.neigbar).forEach((o) => this.gruppe.remove(o));
+    this.material.transparent = true;
+    this.gruppe.traverse((o) => { o.renderOrder = 6; });
+    return this;
   }
 
   entsorge() {

@@ -25,7 +25,7 @@ export class Fahrt extends Emitter {
     this.proben = [];       // eine Probe pro Sekunde
     this.strecke = 0;       // Meter
     this.tempo = 0;         // m/s, aus Leistung und Steigung berechnet
-    this.mitSteigung = false; // nur beim freien Fahren auf der Strecke, nie im ERG-Modus
+    this.rennen = null;     // Geist und Wertungen, siehe rennen.js
     this._taktZeit = 0;
     this.imZielSeit = null; // Sekunde, ab der der Puls im Zielbereich ist
     this.laeuft = false;
@@ -71,13 +71,22 @@ export class Fahrt extends Emitter {
   get stimmungJetzt() { return this.stimmungNr + this.kurs.runde(this.strecke) - 1; }
   get stimmung() { return stimmungBei(this.welt, this.stimmungJetzt, einstellungen.lies('stimmungSaat')); }
 
-  /** Aktuelle Steigung in %, im ERG-Modus immer 0. */
-  get steigung() { return this.mitSteigung ? this.kurs.steigung(this.strecke) : 0; }
+  /**
+   * Steigung der Straße in %. Sie bremst und beschleunigt immer, auch im ERG-Modus:
+   * So sind Rundenzeiten vergleichbar. Ob der Kickr sie spüren lässt, regelt die Ansicht.
+   */
+  get steigung() { return this.kurs.steigung(this.strecke); }
 
   /** Strecke zwischen zwei Sekunden weitergedacht, für eine flüssige 3D-Fahrt. */
   get streckeJetzt() {
     if (!this.laeuft || !this._taktZeit) return this.strecke;
     return this.strecke + this.tempo * Math.min(1.2, (Date.now() - this._taktZeit) / 1000);
+  }
+
+  /** Fahrzeit in Sekunden, passend zu streckeJetzt. */
+  get zeitJetzt() {
+    if (!this.laeuft || !this._taktZeit) return this.proben.length;
+    return this.proben.length + Math.min(1.2, (Date.now() - this._taktZeit) / 1000);
   }
 
   /** Zielbereich ändern (pulsgesteuerter Modus). */

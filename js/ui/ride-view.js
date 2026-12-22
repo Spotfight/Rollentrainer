@@ -112,11 +112,30 @@ export class FahrtAnsicht {
     const { kurs, strecke, welt, proben } = this.fahrt;
     this._setzePunkt('karte-ich', strecke);
     const runde = kurs.runde(strecke);
-    $('karte-ort').textContent = abschnittBei(welt, strecke).name;
-    $('karte-runde').textContent = `Runde ${runde}`;
-    $('karte-rest').textContent = `noch ${zahl((runde * kurs.laenge - strecke) / 1000, 1)} km`;
+    // Während Sprint oder Berg zeigt dieselbe Stelle die laufende Zeit.
+    const w = this.fahrt.rennen?.jetzt;
+    $('karte-ort').parentElement.classList.toggle('wertung', !!w);
+    $('karte-ort').textContent = w ? w.wertung.name : abschnittBei(welt, strecke).name;
+    $('karte-runde').textContent = w ? `${Math.floor(w.sek)} s${w.beste === null ? '' : ` · Best ${zahl(w.beste, 1)}`}` : `Runde ${runde}`;
+    $('karte-rest').textContent = w ? `noch ${Math.ceil(w.rest / 10) * 10} m` : `noch ${zahl((runde * kurs.laenge - strecke) / 1000, 1)} km`;
+    this._zeigeGeist();
     if (runde > this._runde) this.onRunde?.(runde - 1, rundenzeiten(proben, kurs.laenge).at(-1));
     this._runde = runde;
+  }
+
+  /** Abstand zum Geist als Text und sein Punkt auf der Karte. */
+  _zeigeGeist() {
+    const { rennen, kurs, laeuft } = this.fahrt;
+    const el = $('karte-geist');
+    const g = rennen?.geistJetzt;
+    $('karte-er').style.display = g ? '' : 'none';
+    el.hidden = !g;
+    if (!g) return;
+    this._setzePunkt('karte-er', g.meter % kurs.laenge);
+    const sek = laeuft ? Math.round(rennen.abstandSek) : 0;
+    el.className = sek < 0 ? 'vorn' : sek > 0 ? 'hinten' : '';
+    el.textContent = sek ? `${zeitText(Math.abs(sek))} ${sek < 0 ? 'vor' : 'hinter'} Geist`
+      : laeuft ? 'gleichauf mit Geist' : `Geist: ${zeitText(rennen.besteRunde)}`;
   }
 
   /** Welche Knöpfe im rechten Panel zu sehen sind. */
@@ -150,12 +169,10 @@ export class FahrtAnsicht {
       const spuerbar = Math.round((this.fahrt?.steigung ?? 0) * this.staerke / 10) / 10;
       geraete.setzeSimulation({ steigung: spuerbar });
     }
-    if (this.fahrt) this.fahrt.mitSteigung = this._aufStrecke();
   }
 
   _setzeModus(modus) {
     this.modus = modus;
-    if (this.fahrt) this.fahrt.mitSteigung = this._aufStrecke();
     this._zeigeModus();
     if (this.fahrt?.laeuft) this.sendeAnTrainer();
   }

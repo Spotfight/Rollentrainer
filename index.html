@@ -45,7 +45,7 @@
 
       <div class="start-knoepfe">
         <button class="knopf kachel-knopf" data-aktion="freie-fahrt">Freie Fahrt</button>
-        <button class="knopf kachel-knopf" disabled>Seerunde<small>Etappe 6</small></button>
+        <button class="knopf kachel-knopf" data-aktion="erfolge">Erfolge<small id="erfolge-stand"></small></button>
         <button class="knopf kachel-knopf" data-aktion="rampentest">Rampentest<small id="test-stand"></small></button>
         <button class="knopf kachel-knopf" data-aktion="verlauf">Verlauf</button>
         <button class="knopf kachel-knopf" data-aktion="profil">Profil &amp; Geräte</button>
@@ -80,6 +80,30 @@
         <p class="neben" id="fortschritt-text"></p>
         <p class="neben" id="fortschritt-leer">Noch keine Daten. Die Linie entsteht aus deinen Grundlagenfahrten.</p>
         <div class="diagramm-box" id="fortschritt-diagramm"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ERFOLGE ===================== -->
+  <section id="seite-erfolge" class="seite" hidden>
+    <header class="kopf">
+      <button class="knopf" data-aktion="zurueck">‹ Zurück</button>
+      <h1>Erfolge</h1>
+      <span></span>
+    </header>
+    <div class="verlauf-raster">
+      <div class="panel erfolge-spalte">
+        <div class="level-zahl" id="level-zahl"></div>
+        <div class="level-leiste"><div id="level-balken"></div></div>
+        <p id="level-text"></p>
+        <p class="neben" id="level-naechstes"></p>
+        <h2>Bestenliste</h2>
+        <div id="bestenliste"></div>
+      </div>
+      <div class="panel erfolge-spalte">
+        <h2>Abzeichen</h2>
+        <div id="abzeichen"></div>
+        <p class="neben">Demo-Fahrten zählen hier nicht.</p>
       </div>
     </div>
   </section>
@@ -227,8 +251,8 @@
         <div class="warnung" id="puls-warnung" hidden>Kein Pulssignal</div>
       </div>
       <div class="panel karte">
-          <svg viewBox="0 0 100 100" aria-hidden="true"><path id="karte-weg"/><circle id="karte-start" r="4"/><circle id="karte-ich" r="7"/></svg>
-          <div><b id="karte-ort"></b><span id="karte-runde"></span><span id="karte-rest"></span></div>
+          <svg viewBox="0 0 100 100" aria-hidden="true"><path id="karte-weg"/><circle id="karte-start" r="4"/><circle id="karte-er" r="5" style="display:none"/><circle id="karte-ich" r="7"/></svg>
+          <div><b id="karte-ort"></b><span id="karte-runde"></span><span id="karte-rest"></span><span id="karte-geist" hidden></span></div>
         </div>
       </div>
 

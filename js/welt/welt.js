@@ -5,7 +5,7 @@
 import * as T from '../lib/three.js';
 import { Abschnitt, baueVorrat, bodenFarben, LAENGE } from './abschnitt.js';
 import { baueFernland, baueSee, maleHimmel, SONNE } from './ferne.js';
-import { Fahrer } from './fahrer.js';
+import { FARBEN, Fahrer } from './fahrer.js';
 import { Leben } from './leben.js';
 import { DUNST, DUNST_MEHR, LICHT, NACHT, NASS, SCHNEE, ZEIT } from './formen.js';
 import { stimmungWerte, ueberblende } from './stimmung.js';
@@ -25,7 +25,7 @@ const PRUEF_MS = 2500;       // so oft wird die Geschwindigkeit bewertet
 const STUFEN = [1.5, 1.2, 1, 0.8, 0.65]; // Bildpunkte pro CSS-Punkt
 
 export class Welt {
-  /** quelle(): liefert { strecke, tempo, kadenz, welt, stimmung, farben }. onZuLangsam: Gerät schafft es nicht. */
+  /** quelle(): liefert { strecke, tempo, kadenz, welt, stimmung, farben, geist }. onZuLangsam: Gerät schafft es nicht. */
   constructor(canvas, quelle, onZuLangsam) {
     this.canvas = canvas;
     this.quelle = quelle;
@@ -66,6 +66,37 @@ export class Welt {
     this.farben = farben;
     this.fahrer = new Fahrer(farben);
     this.szene.add(this.fahrer.gruppe);
+  }
+
+  /** Geist der besten Runde, halb durchsichtig neben oder vor dir. */
+  _zeigeGeist(stand, dt, kx, kz) {
+    const nah = stand && stand.abstand > -2.5 && stand.abstand < 220;
+    if (nah && !this.geist) {
+      const hell = Object.fromEntries(Object.keys(FARBEN).map((k) => [k, '#c4ecff']));
+      this.geist = new Fahrer({ ...hell, hose: '#7fb6d8', band: '#7fb6d8', reifen: '#7fb6d8' }).alsGeist();
+      this.szene.add(this.geist.gruppe);
+      this._geistDeck = 0;
+    }
+    if (!this.geist) return;
+    const { kurs } = this;
+    if (stand) {
+      // Sprung (neue Runde): neu einblenden statt über die Straße rutschen
+      if (Math.abs(stand.abstand - (this._geistAb ?? 1e9)) > 15) { this._geistAb = stand.abstand; this._geistDeck = 0; }
+      this._geistAb += (stand.abstand - this._geistAb) * Math.min(1, dt * 3);
+    }
+    this._geistDeck += ((nah ? 0.7 : 0) - this._geistDeck) * Math.min(1, dt * 3);
+    const { gruppe, material } = this.geist;
+    gruppe.visible = !!stand && this._geistDeck > 0.02;
+    if (!gruppe.visible) return;
+    material.opacity = this._geistDeck;
+    const s = Math.max(0, this.s + this._geistAb);
+    const r = kurs.richtung(s);
+    const ort = kurs.lage(s);
+    const spur = SPUR - 1.5;
+    gruppe.position.set(ort.x + Math.cos(r) * spur - kx, kurs.hoehe(s) + 0.02, ort.z + Math.sin(r) * spur - kz);
+    gruppe.rotation.set(Math.atan(kurs.steigung(s) / 100), -r, 0, 'YXZ');
+    const kurve = (kurs.richtung(s + 4) - kurs.richtung(s - 4)) / 8;
+    this.geist.bewege(dt, stand.tempo, stand.tempo > 0.5 ? 85 : 0, -Math.atan((stand.tempo ** 2 * kurve) / 9.81));
   }
 
   /** Neue Tageszeit und neues Wetter, sofort oder als langer Übergang. */
@@ -243,7 +274,7 @@ export class Welt {
     this._groesse();
 
     // Weich fahren und dabei an der echten Strecke bleiben.
-    const { strecke, tempo, kadenz, welt, stimmung, farben } = this.quelle();
+    const { strecke, tempo, kadenz, welt, stimmung, farben, geist } = this.quelle();
     if (welt !== this.wunsch) this._wechsle(welt);
     if (farben !== this.farben) this._zieheAn(farben);
     // Vor dem Losfahren gleich, unterwegs fließend
@@ -285,6 +316,7 @@ export class Welt {
     g.rotation.set(Math.atan(kurs.steigung(f) / 100), -rf, 0, 'YXZ');
     this.fahrer.bewege(dt, tempo, kadenz, this.neigung - schwenk * 0.12);
     this.fahrer.setzeLicht(1 - 0.5 * tunnelTiefe(this.ort, f));
+    this._zeigeGeist(geist, dt, kx, kz);
     this.leben.gruppe.position.set(-kx, 0, -kz);
     this._dach = (this._dach ?? 1) + ((unterDach(this.ort, s) ? 0 : 1) - (this._dach ?? 1)) * Math.min(1, dt * 5);
     this.wetter.bewege(this.werte, kx, kz, this._dach);

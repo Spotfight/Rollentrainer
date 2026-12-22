@@ -10,7 +10,7 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - [x] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
 - [x] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
 - [x] **Etappe 5:** 3D-Welten als Rundkurse, Physik + Steigung an Kickr
-- [ ] **Etappe 6:** Bestzeit je Runde und Geist, Feinschliff
+- [x] **Etappe 6:** Geist, Sprint und Berg, Bestenliste, Level und Abzeichen, Startbild, dezente Anzeigen
 - [ ] **Etappe 7:** Richtige Android-App, Training läuft im Hintergrund weiter
 
 ## Stand / Notizen
@@ -82,6 +82,9 @@ js/welt/bauwerke.js     Brücken, Tunnel, Wasserfall und das Gelände dazu
 js/welt/wesen.js        Modelle: Tiere, Menschen, Fahrzeuge, Boote, Ballone
 js/welt/stimmung.js     Tageszeit und Wetter: gemischter Stapel, Farben und Licht
 js/welt/wetter.js       Regen, Schneeflocken, Regenbogen
+js/rennen.js            Geist, Sprint- und Bergwertung, Bestenliste
+js/erfolge.js           Punkte, Level, Abzeichen
+js/ui/erfolge.js        Seite „Erfolge“
 js/look.js              Farben für Trikot, Helm und Rad, Goldtrikot
 js/ui/look.js           Profil-Bereich „Dein Look“ mit Vorschau
 js/welt/leben.js        Was sich bewegt: Verkehr, Jogger, Tiere, Vögel, Ferne
@@ -184,9 +187,14 @@ In freier Fahrt und auf Rundstrecken wird die Steigung an den Kickr gesendet (au
 - Flüssig auf dem S20 FE (Ziel 60 fps, automatische Qualitätsanpassung).
 - Weitere Welten lassen sich in `welten.js` ergänzen.
 
-### Rundstrecke (Etappe 6)
-- Rundkurse und Rundenzeiten gibt es schon (Etappe 5). Es fehlen:
-- Bestzeit je Welt, Geist der Bestzeit fährt sichtbar mit, Abstand in Sekunden (+/-).
+### Rundstrecke, Wettkampf mit dir selbst, Level (Etappe 6, fertig)
+- Geist deiner besten Runde fährt durchsichtig mit, Abstand in Sekunden bei der Karte (nicht im Rampentest).
+- Je Welt ein Sprint (300 m) und eine Bergwertung (550 m) mit Bögen; Zeit läuft in der Karte mit.
+- Die Steigung bremst jetzt auch im ERG-Modus das Tempo (`mitBergen`), damit Zeiten vergleichbar sind. Ältere Fahrten zählen nicht in die Bestenliste.
+- Level (10 Punkte pro km, 100 pro Abzeichen), 12 Abzeichen und freifahrbare Farben; Demo-Fahrten zählen nie mit.
+- Im Training gibt es keine Aufforderung zum Sprint, nur die Zeit danach.
+- Wenige Zuschauer und dezente, durchscheinende Anzeigen: ausdrücklicher Wunsch.
+- Startseite mit Bild aus der eigenen Alpensee-Welt (`img/start.webp`).
 
 ### Richtige App (Etappe 7, Wunsch)
 - Ziel: Kurz aus der App wechseln (z. B. Spotify neu starten), ohne dass das Training abbricht.

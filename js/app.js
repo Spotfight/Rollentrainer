@@ -4,7 +4,10 @@ import * as einstellungen from './settings.js';
 import { kursVon, WELTEN } from './welt/welten.js';
 import { rundenzeiten } from './welt/strecke.js';
 import { stimmungBei } from './welt/stimmung.js';
-import { farbenAus, hatBestzeit } from './look.js';
+import { BELOHNUNGEN, farbenAus, istFrei } from './look.js';
+import { ABZEICHEN, berechne } from './erfolge.js';
+import { bestenliste, Rennen, wertungszeiten } from './rennen.js';
+import { erfolgeAnzeigen } from './ui/erfolge.js';
 import { lookAnzeigen, lookSchliessen } from './ui/look.js';
 import { geraete } from './devices.js';
 import { bluetoothVorhanden } from './ble/common.js';
@@ -24,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '5.4';
+const VERSION = '6.0';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -71,6 +74,7 @@ function zeige(seite) {
   if (seite === 'start') startAnzeigen();
   if (seite === 'plan') planAnzeigen();
   if (seite === 'verlauf') verlaufAnzeigen(demoAn()).catch(speicherFehler);
+  if (seite === 'erfolge') erfolgeAnzeigen().catch(speicherFehler);
   if (seite === 'detail') {
     detailAnzeigen(detailId).then((da) => { if (!da) geheZu('verlauf'); }).catch(speicherFehler);
   }
@@ -131,6 +135,7 @@ function weltStand() {
     welt,
     stimmung: fahrt?.stimmung ?? stimmungBei(welt, einstellungen.lies('stimmungNr'), einstellungen.lies('stimmungSaat')),
     farben: meineFarben(),
+    geist: fahrt?.rennen?.geistJetzt ?? null,
   };
 }
 
@@ -346,6 +351,7 @@ document.querySelectorAll('[data-trenne]').forEach((k) =>
 /** Startseite: nächste Einheit und höchstens ein Hinweis (Ruhetag oder Rampentest). */
 function startAnzeigen() {
   unterbrocheneSuchen();
+  $('erfolge-stand').textContent = `Level ${einstellungen.lies('levelMax')}`;
   const n = plan.naechsteEinheit(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest());
   $('naechste-woche').textContent = `Nächste Einheit · Woche ${n.woche + 1}`;
   $('naechste-name').textContent = n.einheit.name;
@@ -526,7 +532,9 @@ const ansicht = new FahrtAnsicht();
 ansicht.onZiel = () => melde('Ziel erreicht! Die Fahrt geht weiter, bis du stoppst.', 'info', 7000);
 
 ansicht.onRunde = (nr, sek) => {
-  melde(`Runde ${nr} geschafft: ${zeitText(sek)}`, 'info', 6000);
+  const alt = fahrt.rennen?.vorherRunde ?? null;
+  const zusatz = alt === null ? '' : sek < alt ? `. Neue Bestzeit, ${zeitText(alt - sek)} schneller!` : sek === alt ? '. Genau deine Bestzeit!' : ` (Bestzeit ${zeitText(alt)})`;
+  melde(`Runde ${nr} geschafft: ${zeitText(sek)}${zusatz}`, 'info', 6000);
   einstellungen.setze({ stimmungNr: fahrt.stimmungJetzt + 1 });
 };
 
@@ -542,8 +550,44 @@ function freieFahrtVorbereiten() {
   }));
 }
 
+// ---------- Geist, Sprint und Berg ----------
+const zehntel = (v) => v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Bestzeiten dieser Welt laden. Beim Rampentest gibt es kein Rennen. */
+async function rennenVorbereiten() {
+  const f = fahrt;
+  f.rennen = null;
+  if (f.art === 'test') return;
+  const r = new Rennen(f);
+  f.rennen = r;
+  r.demo = istDemoFahrt();
+  if (f.proben.length) r.holeNach(rundenzeiten(f.proben, f.kurs.laenge));
+  let sprintTipp = false;
+  r.onBald = (w) => {
+    if (workout) return; // im Training nicht zum Rasen verleiten
+    const erg = ansicht.modus === 'erg';
+    const tipp = !erg ? ' Gib Gas!' : sprintTipp ? '' : ' Im Modus „Strecke“ kannst du frei beschleunigen.';
+    sprintTipp ||= erg;
+    melde(`${w.name} in 200 m.${tipp}`, 'info', 5000);
+  };
+  r.onWertung = (w, sek, alt) => {
+    const zusatz = alt === null ? 'Deine erste Zeit!' : sek < alt ? `Neue Bestzeit, ${zehntel(alt - sek)} s schneller!` : `Bestzeit: ${zehntel(alt)} s`;
+    melde(`${w.name}: ${zehntel(sek)} s. ${zusatz}`, 'info', 6000);
+  };
+  try {
+    const liste = bestenliste(await speicher.alleFahrten(), f.welt, r.demo);
+    const proben = liste.runde[0] && await speicher.ladeProben(liste.runde[0].id);
+    if (f.rennen === r) r.setzeRekorde(liste, proben); // sonst inzwischen andere Welt gewählt
+  } catch (e) {
+    console.warn('Bestzeiten nicht geladen', e);
+  }
+  if (fahrt === f) ansicht.zeigeKarte();
+}
+
 function fahrtVorbereiten(neueFahrt) {
   fahrt = neueFahrt;
+  fahrt.on('sekunde', () => fahrt?.rennen?.sekunde()); // vor der Anzeige
+  rennenVorbereiten();
   ansicht.verbinde(fahrt, test ?? workout);
   fahrt.on('sekunde', (probe) => { if (probe.t % 10 === 0) zwischenspeichern(); });
   $('test-overlay').hidden = true;
@@ -596,6 +640,7 @@ $('welt-wahl').addEventListener('click', (e) => {
   fahrt.welt = knopf.dataset.welt;
   einstellungen.setze({ welt: fahrt.welt });
   weltWahlAnzeigen();
+  rennenVorbereiten();
   ansicht.zeigeKarte();
 });
 
@@ -604,6 +649,7 @@ $('knopf-start').addEventListener('click', () => {
   $('start-overlay').hidden = true;
   // Adressleiste weg: beim Start automatisch Vollbild (nicht nötig in der installierten App).
   if (!document.fullscreenElement && !istInstalliert()) vollbildUmschalten();
+  if (fahrt.rennen && fahrt.rennen.demo !== istDemoFahrt()) rennenVorbereiten(); // Geräte kamen erst jetzt dazu
   fahrt.start();
   einstellungen.setze({ stimmungNr: fahrt.stimmungJetzt + 1 }); // nächste Fahrt: andere Stimmung
   ansicht.sendeAnTrainer();
@@ -652,11 +698,42 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') zwischenspeichern();
 });
 
-/** Erste Bestzeit gefahren? Dann gibt es das Goldtrikot. */
-async function goldPruefen() {
-  if (einstellungen.lies('goldFrei') || !hatBestzeit(await speicher.alleFahrten())) return;
-  einstellungen.setze({ goldFrei: true });
-  melde('Bestzeit! Das Goldtrikot wartet im Profil auf dich.', 'info', 9000);
+/** Neue Abzeichen oder ein neues Level? Merken und melden. Liefert den Stand. */
+async function erfolgePruefen() {
+  const vorher = { levelMax: einstellungen.lies('levelMax'), abzeichen: einstellungen.lies('abzeichen') };
+  const stand = berechne(await speicher.alleFahrten(), vorher.abzeichen);
+  const neu = stand.abzeichen.filter((id) => !vorher.abzeichen[id]);
+  const nachher = {
+    levelMax: Math.max(vorher.levelMax, stand.level),
+    abzeichen: { ...vorher.abzeichen, ...Object.fromEntries(neu.map((id) => [id, new Date().toISOString()])) },
+  };
+  if (!neu.length && nachher.levelMax === vorher.levelMax) return stand;
+  einstellungen.setze(nachher);
+  $('erfolge-stand').textContent = `Level ${nachher.levelMax}`;
+  const frei = BELOHNUNGEN.filter((b) => istFrei(b, nachher) && !istFrei(b, vorher)).map((b) => b.name);
+  const saetze = [];
+  if (nachher.levelMax > vorher.levelMax) saetze.push(`Level ${nachher.levelMax} erreicht!`);
+  if (neu.length) saetze.push(`Neue Abzeichen: ${neu.map((id) => ABZEICHEN.find((a) => a.id === id).name).join(', ')}.`);
+  if (frei.length) saetze.push(`Neu im Profil: ${frei.join(', ')}.`);
+  melde(saetze.join(' '), 'info', 8000);
+  return stand;
+}
+
+/** Tageszeiten und Wetter dieser Fahrt; eine Runde zählt erst ab 500 m. */
+function stimmungenVon(f) {
+  if (!einstellungen.lies('welt3d') || f.stimmungNr === undefined) return [];
+  const saat = einstellungen.lies('stimmungSaat');
+  const { laenge } = kursVon(f.welt);
+  const liste = [];
+  for (let i = 0; i * laenge + 500 <= f.strecke; i++) liste.push(stimmungBei(f.welt, f.stimmungNr + i, saat));
+  return liste;
+}
+
+/** Punkte dieser Fahrt für die Zusammenfassung. */
+function punkteSatz({ eintrag, erfolge }) {
+  if (eintrag.demo) return 'Demo-Fahrten bringen keine Punkte.';
+  if (!erfolge) return '';
+  return `+${Math.round(eintrag.strecke / 100)} Punkte · Level ${erfolge.level}, noch ${erfolge.bis - erfolge.punkte} Punkte bis Level ${erfolge.level + 1}`;
 }
 
 /** Speichert eine Fahrt. Liefert { eintrag, vergleich } oder null, wenn sie zu kurz war. */
@@ -672,12 +749,15 @@ async function speichern(f, demo) {
     welt: f.welt,
     runden: rundenzeiten(f.proben, kursVon(f.welt).laenge),
     demo,
+    mitBergen: true, // Tempo mit den Steigungen der Straße gerechnet, siehe rennen.js
+    wertungen: wertungszeiten(f.proben, f.welt),
+    stimmungen: stimmungenVon(f),
     ...werteAus({ proben: f.proben, art: f.art, lthr: einstellungen.lies('lthr'), programmEndeSek: f.programmEndeSek }),
   };
   eintrag.id = await speicher.speichereFahrt(eintrag, f.proben);
-  await goldPruefen().catch((e) => console.warn('Goldtrikot nicht geprüft', e)); // die Fahrt ist schon gespeichert
+  const erfolge = await erfolgePruefen().catch((e) => console.warn('Erfolge nicht geprüft', e)); // die Fahrt ist schon gespeichert
   navigator.storage?.persist?.(); // bittet Chrome, die Daten nicht von selbst zu löschen
-  return { eintrag, vergleich: vergleichsfahrt(eintrag, await speicher.alleFahrten()) };
+  return { eintrag, erfolge, vergleich: vergleichsfahrt(eintrag, await speicher.alleFahrten()) };
 }
 
 /** Auf der Startseite: Gibt es eine Fahrt, die nicht beendet wurde? */
@@ -735,7 +815,7 @@ function fahrtBeenden() {
   gespeichert.then((g) => {
     if (fahrt !== beendet) return;
     if (!g) { $('ende-vergleich').textContent = 'Unter einer Minute: nicht gespeichert.'; return; }
-    $('ende-vergleich').textContent = vergleichsSatz(g.eintrag, g.vergleich);
+    $('ende-vergleich').textContent = [punkteSatz(g), vergleichsSatz(g.eintrag, g.vergleich)].filter(Boolean).join('\n');
     $('ende-detail').dataset.id = g.eintrag.id;
     $('ende-detail').hidden = false;
   }).catch(speicherFehler);
@@ -769,6 +849,7 @@ document.addEventListener('click', (e) => {
       return einheitVorbereiten(plan.naechsteEinheit(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest()));
     case 'plan': return geheZu('plan');
     case 'verlauf': return geheZu('verlauf');
+    case 'erfolge': return geheZu('erfolge');
     case 'detail':
       fahrt = null;
       detailId = Number(knopf.dataset.id);
@@ -824,7 +905,8 @@ pillenZeichnen();
 demoAnzeigen();
 geraete.start();
 if (location.hash === '#fahrt') history.replaceState(null, '', '#start');
-zeige(['profil', 'plan', 'verlauf'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start');
+erfolgePruefen().catch((e) => console.warn('Erfolge nicht geprüft', e)); // Fahrten von früher zählen mit
+zeige(['profil', 'plan', 'verlauf', 'erfolge'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start');
 
 // Service Worker: App startet auch offline.
 if ('serviceWorker' in navigator) {

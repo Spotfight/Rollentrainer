@@ -18,7 +18,9 @@ export const STANDARD = {
   welt3d: true,         // 3D-Landschaft beim Fahren
   welt: 'alpensee',     // zuletzt gewählte Welt, siehe welt/welten.js
   look: { trikot: '#2fb98a', muster: 'uni', helm: '#f4f6f5', rahmen: '#e9edf0' }, // siehe look.js
-  goldFrei: false,      // Goldtrikot nach der ersten Bestzeit
+  goldFrei: false,      // alt (v5.4): Goldtrikot; heute das Abzeichen 'bestzeit'
+  abzeichen: {},        // verdiente Abzeichen { id: Datum }, siehe erfolge.js
+  levelMax: 1,          // höchstes erreichtes Level, bleibt auch nach dem Löschen von Fahrten
   stimmungSaat: null,   // mischt Tageszeit und Wetter, siehe welt/stimmung.js
   stimmungNr: 0,
   trainerId: null,      // gemerkte Bluetooth-Geräte
@@ -32,6 +34,7 @@ export const TEST_ALLE_WOCHEN = 8;
 
 let werte = laden();
 if (werte.stimmungSaat === null) setze({ stimmungSaat: Math.floor(Math.random() * 1e6) });
+if (werte.goldFrei && !werte.abzeichen.bestzeit) setze({ abzeichen: { ...werte.abzeichen, bestzeit: new Date().toISOString() } });
 
 function laden() {
   try {
