@@ -26,16 +26,18 @@ export function zeichnePulsVerlauf(canvas, proben, zielVon, zielBis) {
   const y = (puls) => H - ((puls - min) / (max - min)) * H;
   const x = (t) => ((t - von) / FENSTER) * B;
 
-  // Zielbereich als Band
-  ctx.fillStyle = 'rgba(127,216,176,0.15)';
-  ctx.fillRect(0, y(zielBis), B, y(zielVon) - y(zielBis));
-  ctx.strokeStyle = 'rgba(127,216,176,0.4)';
-  ctx.setLineDash([4, 4]);
-  ctx.lineWidth = 1;
-  [zielVon, zielBis].forEach((g) => {
-    ctx.beginPath(); ctx.moveTo(0, y(g)); ctx.lineTo(B, y(g)); ctx.stroke();
-  });
-  ctx.setLineDash([]);
+  // Zielbereich als Band (beim Rampentest gibt es keinen)
+  if (zielVon !== null) {
+    ctx.fillStyle = 'rgba(127,216,176,0.15)';
+    ctx.fillRect(0, y(zielBis), B, y(zielVon) - y(zielBis));
+    ctx.strokeStyle = 'rgba(127,216,176,0.4)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    [zielVon, zielBis].forEach((g) => {
+      ctx.beginPath(); ctx.moveTo(0, y(g)); ctx.lineTo(B, y(g)); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+  }
 
   if (sichtbar.length < 2) return;
   ctx.strokeStyle = '#f2f5f7';

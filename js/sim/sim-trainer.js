@@ -17,6 +17,7 @@ export class SimTrainer extends Emitter {
     this._leistung = 0;
     this._kadenz = 88;
     this._kadenzZiel = 88;
+    this._muedeSek = 0;
     this._gang = null; // virtueller Gang: Meter pro Kurbelumdrehung
     this._timer = null;
   }
@@ -61,6 +62,12 @@ export class SimTrainer extends Emitter {
     this._kadenz += (this._kadenzZiel - this._kadenz) * Math.min(1, dt / 2) + (Math.random() - 0.5) * 0.6;
     this._kadenz = Math.min(92, Math.max(85, this._kadenz));
 
+    // Ermüdung: weit über FTP hält der virtuelle Fahrer nur ca. 40 s durch,
+    // dann bricht die Trittfrequenz ein (damit endet der Rampentest von selbst).
+    const zuHart = this._ziel.art === 'erg' && this._ziel.watt > einstellungen.lies('ftp') * 1.35;
+    this._muedeSek = zuHart ? this._muedeSek + dt : 0;
+    const einbruch = Math.min(45, Math.max(0, this._muedeSek - 40) * 3);
+
     let geschwindigkeit; // m/s
     if (this._ziel.art === 'erg') {
       // ERG: Leistung läuft mit ca. 2–3 s Verzögerung zum Ziel, plus leichte Schwankung.
@@ -84,7 +91,7 @@ export class SimTrainer extends Emitter {
     const rauschen = 1 + (Math.random() - 0.5) * 0.04; // ±2 %
     this.emit('daten', {
       leistung: Math.max(0, Math.round(this._leistung * rauschen)),
-      kadenz: Math.round(this._kadenz),
+      kadenz: Math.round(this._kadenz - einbruch),
       geschwindigkeit: geschwindigkeit * 3.6, // km/h
     });
   }

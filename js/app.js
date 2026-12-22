@@ -4,6 +4,8 @@ import * as einstellungen from './settings.js';
 import { geraete } from './devices.js';
 import { bluetoothVorhanden } from './ble/common.js';
 import { Fahrt } from './ride.js';
+import { Rampentest } from './ramptest.js';
+import { pulsZonen, leistungsZonen, grundlageAus } from './zones.js';
 import { FahrtAnsicht, zeitText } from './ui/ride-view.js';
 import { zeichneHintergrund } from './ui/background.js';
 import { wachHalten, freigeben, vollbildUmschalten } from './screen.js';
@@ -12,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '1.3';
+const VERSION = '2.0';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -39,12 +41,14 @@ geraete.on('meldung', (m) => melde(m.text, m.art, m.art === 'fehler' ? 8000 : 40
 // Die Seite steht in der Adresse (#start, #profil, #fahrt), damit die
 // Zurück-Taste von Android funktioniert.
 let fahrt = null;
+let test = null; // laufender Rampentest, sonst null
 
 function zeige(seite) {
   document.querySelectorAll('.seite').forEach((s) => {
     s.hidden = s.id !== `seite-${seite}`;
   });
   if (seite === 'profil') profilAnzeigen();
+  if (seite === 'start') testHinweisAnzeigen();
 }
 
 function geheZu(seite) {
@@ -138,12 +142,66 @@ function demoAnzeigen() {
 }
 
 // ---------- Profil & Geräte ----------
+const formular = $('profil-formular');
+const felder = [...formular.querySelectorAll('input')];
+const datumText = (iso) => new Date(iso).toLocaleDateString('de-DE');
+
+function feldGueltig(feld) {
+  const v = Number(feld.value);
+  return feld.value !== '' && Number.isInteger(v) && v >= Number(feld.min) && v <= Number(feld.max);
+}
+
+/** Zonentabellen aus den Werten im Formular (auch vor dem Speichern). */
+function zonenAnzeigen() {
+  const zeilen = (zonen) => zonen.map((z) => {
+    const bereich = z.von === 0 ? `bis ${z.bis}` : z.bis === Infinity ? `ab ${z.von}` : `${z.von}–${z.bis}`;
+    return `<tr><td>${z.name}</td><td>${bereich}</td></tr>`;
+  }).join('');
+  const { ftp, lthr } = formular.elements;
+  if (feldGueltig(lthr)) $('zonen-puls').innerHTML = zeilen(pulsZonen(Number(lthr.value)));
+  if (feldGueltig(ftp)) $('zonen-leistung').innerHTML = zeilen(leistungsZonen(Number(ftp.value)));
+}
+
+formular.addEventListener('input', (e) => {
+  e.target.classList.remove('ungueltig');
+  if (e.target.name === 'lthr' && feldGueltig(e.target)) {
+    const g = grundlageAus(Number(e.target.value));
+    formular.elements.grundlageVon.value = g.grundlageVon;
+    formular.elements.grundlageBis.value = g.grundlageBis;
+  }
+  zonenAnzeigen();
+});
+
+formular.addEventListener('submit', (e) => {
+  e.preventDefault();
+  felder.forEach((f) => f.classList.toggle('ungueltig', !feldGueltig(f)));
+  const falsch = felder.find((f) => !feldGueltig(f));
+  if (falsch) {
+    const name = falsch.parentElement.firstElementChild.textContent;
+    return melde(`${name}: bitte eine ganze Zahl von ${falsch.min} bis ${falsch.max} eingeben.`, 'fehler');
+  }
+  const neu = Object.fromEntries(felder.map((f) => [f.name, Number(f.value)]));
+  if (neu.grundlageVon >= neu.grundlageBis) {
+    formular.elements.grundlageBis.classList.add('ungueltig');
+    return melde('Grundlage: „bis“ muss größer sein als „von“.', 'fehler');
+  }
+  einstellungen.setze(neu);
+  document.activeElement?.blur(); // Tastatur schließen
+  melde('Profil gespeichert', 'info', 2500);
+});
+
 function profilAnzeigen() {
   $('demo-trainer').checked = einstellungen.lies('demoTrainer');
   $('demo-puls').checked = einstellungen.lies('demoPuls');
-  document.querySelector('[data-wert="ftp"]').textContent = einstellungen.lies('ftp');
-  document.querySelector('[data-wert="grundlage"]').textContent =
-    `${einstellungen.lies('grundlageVon')}–${einstellungen.lies('grundlageBis')}`;
+  for (const feld of felder) {
+    feld.value = einstellungen.lies(feld.name);
+    feld.classList.remove('ungueltig');
+  }
+  zonenAnzeigen();
+  const t = einstellungen.letzterTest();
+  $('letzter-test').textContent = t
+    ? `Letzter Rampentest ${datumText(t.datum)}: FTP ${t.ftp} W${t.lthr ? `, Pulsschwelle ${t.lthr} bpm` : ''}`
+    : 'Noch kein echter Rampentest gefahren.';
   $('bt-hinweis').hidden = bluetoothVorhanden();
 }
 
@@ -164,18 +222,88 @@ document.querySelectorAll('[data-trenne]').forEach((k) =>
   k.addEventListener('click', () => geraete.trenne(k.dataset.trenne))
 );
 
+// ---------- Rampentest ----------
+/** Startseite: an den Test erinnern (noch keiner oder älter als 8 Wochen). */
+function testHinweisAnzeigen() {
+  const letzter = einstellungen.letzterTest();
+  const wochen = einstellungen.wochenSeitTest();
+  $('test-stand').textContent = letzter ? `zuletzt ${datumText(letzter.datum)}` : 'noch keiner';
+  const faellig = wochen === null || wochen >= einstellungen.TEST_ALLE_WOCHEN;
+  $('test-hinweis').hidden = !faellig;
+  $('test-hinweis').textContent = wochen === null
+    ? 'Tipp: Fahr zuerst einen Rampentest, damit deine Zonen stimmen.'
+    : `Neuer Rampentest fällig: Der letzte ist ${wochen} Wochen her.`;
+}
+
+let testVergleich = null; // letzter Test derselben Art (echt oder Demo), vor diesem
+
+function rampentestVorbereiten() {
+  test = new Rampentest();
+  testVergleich = null;
+  const neueFahrt = new Fahrt({ name: 'Rampentest', zielDauerSek: null, pulsZielVon: null, pulsZielBis: null });
+  // Zuerst rechnet der Test, danach zeichnet die Ansicht (angemeldet in fahrtVorbereiten).
+  neueFahrt.on('sekunde', (probe) => { if (neueFahrt.laeuft) test?.sekunde(probe); });
+  test.on('rampenende', ({ grund, ergebnis }) => {
+    if (!ergebnis) return melde('Die Rampe war zu kurz für ein Ergebnis (mindestens 1 Minute).', 'fehler');
+    // Sofort speichern: So geht nichts verloren, falls die App beim Ausrollen zugeht.
+    const demo = geraete.trainer.istDemo || geraete.puls.istDemo;
+    testVergleich = einstellungen.letzterTest(demo);
+    einstellungen.setze({
+      tests: [...einstellungen.lies('tests'), { datum: new Date().toISOString(), ...ergebnis, demo }],
+    });
+    melde(grund === 'kadenz' ? 'Trittfrequenz unter 60: Rampe beendet. Jetzt locker ausrollen.' : 'Stark! Jetzt locker ausrollen.');
+  });
+  test.on('phase', (phase) => { if (phase === 'fertig') fahrtBeenden(); });
+  fahrtVorbereiten(neueFahrt);
+}
+
+function testErgebnisAnzeigen() {
+  const e = test.ergebnis;
+  const v = testVergleich;
+  const plus = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
+  const wert = (name, zahl, einheit) =>
+    `<div><span class="klein">${name}</span><br>${zahl ?? '--'}<small>${einheit}</small></div>`;
+  $('test-werte').innerHTML =
+    wert('Neue FTP', e.ftp, 'W') + wert('Pulsschwelle', e.lthr, 'bpm') + wert('Beste Minute', e.besteMinute, 'W');
+  const saetze = [v
+    ? `Letzter Test (${datumText(v.datum)}): FTP ${v.ftp} W (${plus(e.ftp - v.ftp)} W)`
+      + (v.lthr && e.lthr ? `, Pulsschwelle ${v.lthr} bpm (${plus(e.lthr - v.lthr)}).` : '.')
+    : 'Das ist dein erster Test.'];
+  saetze.push(`Aktuell im Profil: FTP ${einstellungen.lies('ftp')} W, Pulsschwelle ${einstellungen.lies('lthr')} bpm.`);
+  if (!e.lthr) saetze.push('Ohne Pulssignal bleibt die Pulsschwelle unverändert.');
+  $('test-text').textContent = saetze.join(' ');
+  $('test-demo').hidden = !einstellungen.lies('tests').at(-1).demo;
+  $('test-overlay').hidden = false;
+}
+
+$('knopf-uebernehmen').addEventListener('click', () => {
+  const { ftp, lthr } = test.ergebnis;
+  einstellungen.setze({ ftp, ...(lthr ? { lthr, ...grundlageAus(lthr) } : {}) });
+  melde('Neue Werte sind im Profil gespeichert.');
+  fahrt = null;
+  geheZu('start');
+});
+
+$('test-knopf').addEventListener('click', () => { if (fahrt?.laeuft) test?.weiter(); });
+
 // ---------- Fahrt ----------
 const ansicht = new FahrtAnsicht();
 ansicht.onZiel = () => melde('Ziel erreicht! Die Fahrt geht weiter, bis du stoppst.', 'info', 7000);
 
 function freieFahrtVorbereiten() {
-  fahrt = new Fahrt({
+  test = null;
+  fahrtVorbereiten(new Fahrt({
     name: 'Freie Fahrt',
     zielDauerSek: 45 * 60,
     pulsZielVon: einstellungen.lies('grundlageVon'),
     pulsZielBis: einstellungen.lies('grundlageBis'),
-  });
-  ansicht.verbinde(fahrt);
+  }));
+}
+
+function fahrtVorbereiten(neueFahrt) {
+  fahrt = neueFahrt;
+  ansicht.verbinde(fahrt, test);
+  $('test-overlay').hidden = true;
   $('start-overlay').hidden = false;
   $('stopp-overlay').hidden = true;
   $('ende-overlay').hidden = true;
@@ -183,6 +311,9 @@ function freieFahrtVorbereiten() {
 }
 
 $('knopf-start').addEventListener('click', () => {
+  if (test && zustand.trainer.status !== 'verbunden') {
+    return melde('Für den Rampentest muss der Kickr verbunden sein.', 'fehler');
+  }
   $('start-overlay').hidden = true;
   // Adressleiste weg: beim Start automatisch Vollbild (nicht nötig in der installierten App).
   if (!document.fullscreenElement && !istInstalliert()) vollbildUmschalten();
@@ -193,16 +324,22 @@ $('knopf-start').addEventListener('click', () => {
 
 $('knopf-stopp').addEventListener('click', () => {
   if (!fahrt?.laeuft) return geheZu('start');
+  // In der Rampe beendet Stopp sofort die Rampe – ohne Nachfrage, wenn die Beine leer sind.
+  if (test?.phase === 'rampe') return test.weiter();
   $('stopp-overlay').hidden = false;
 });
 $('knopf-weiter').addEventListener('click', () => { $('stopp-overlay').hidden = true; });
 
-$('knopf-beenden').addEventListener('click', () => {
+$('knopf-beenden').addEventListener('click', fahrtBeenden);
+
+function fahrtBeenden() {
   $('stopp-overlay').hidden = true;
   fahrt.stopp();
   freigeben();
   // Trainer freigeben: kein ERG mehr, flache Straße.
   geraete.setzeSimulation({ steigung: 0 });
+  if (test?.ergebnis) return testErgebnisAnzeigen();
+  $('ende-titel').textContent = test ? 'Rampentest ohne Ergebnis beendet' : 'Fahrt beendet';
   const z = fahrt.zusammenfassung();
   const f = (v, s = 0) => (v === null ? '--' : v.toLocaleString('de-DE', { minimumFractionDigits: s, maximumFractionDigits: s }));
   $('ende-werte').innerHTML = `
@@ -213,7 +350,7 @@ $('knopf-beenden').addEventListener('click', () => {
     <div><span class="klein">Max Puls</span><br>${f(z.pulsMax)} bpm</div>
     <div><span class="klein">Ø Trittfrequenz</span><br>${f(z.kadenz)}</div>`;
   $('ende-overlay').hidden = false;
-});
+}
 
 window.addEventListener('beforeunload', (e) => {
   if (fahrt?.laeuft) e.preventDefault();
@@ -225,6 +362,7 @@ document.addEventListener('click', (e) => {
   if (!knopf) return;
   switch (knopf.dataset.aktion) {
     case 'freie-fahrt': return freieFahrtVorbereiten();
+    case 'rampentest': return rampentestVorbereiten();
     case 'profil': return geheZu('profil');
     case 'vollbild':
       if (installAnfrage) return installieren();

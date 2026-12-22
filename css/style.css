@@ -14,6 +14,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -176,8 +177,34 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 .schalter input { width: 26px; height: 26px; accent-color: var(--mint); }
 .hinweis { color: var(--orange); }
 
+#profil-formular .knopf { width: 100%; margin-top: 6px; }
+.feld { display: grid; grid-template-columns: 1fr 96px 48px; align-items: center; gap: 10px; min-height: 52px; }
+.feld input {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font: 600 1.1rem var(--zahl);
+  text-align: right;
+  user-select: text;
+  appearance: textfield;
+}
+.feld input::-webkit-inner-spin-button { display: none; }
+.feld input.ungueltig { border-color: var(--orange); }
+.feld i { font-style: normal; color: var(--neben); font-size: 0.9rem; }
+.zonen-tabellen { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.zonen-tabellen table { width: 100%; border-collapse: collapse; }
+.zonen-tabellen caption { text-align: left; color: var(--neben); font-size: 0.9rem; padding-bottom: 4px; }
+.zonen-tabellen td { padding: 6px 0; border-top: 1px solid var(--panel-rand); }
+.zonen-tabellen td:last-child { text-align: right; font-family: var(--zahl); white-space: nowrap; }
+
 /* ============ Fahrbildschirm ============ */
 .fahrt-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* Im „Bereit?“-Fenster müssen die Geräte-Knöpfe antippbar bleiben. */
+.fahrt-kopf:has(~ #start-overlay:not([hidden])) .status-pillen { position: relative; z-index: 6; }
 .fahrt-titel { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .fahrt-titel #fahrt-name {
   background: var(--panel);
@@ -238,6 +265,7 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 .modus-wert { font-family: var(--zahl); font-weight: 700; font-size: clamp(2rem, 11vh, 3.4rem); line-height: 1; white-space: nowrap; }
 #modus-info { font-size: 0.82rem; margin-top: 2px; }
 .plus-minus { display: flex; gap: 10px; flex: none; }
+.test-knopf { min-height: 56px; }
 .verlauf-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 8px; }
 #puls-verlauf { flex: 1; width: 100%; min-height: 0; }
 

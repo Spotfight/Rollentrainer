@@ -6,7 +6,7 @@ Nur für mich, Daten bleiben auf dem Gerät.
 ## Fortschritt
 
 - [x] **Etappe 1:** Grundgerüst (Dateistruktur, PWA, Navigation), Bluetooth Kickr + H10, simulierter Kickr/Puls, Fahrbildschirm im Design (Hintergrund statisch gezeichnet), Start/Stopp, Wake Lock, Vollbild
-- [ ] **Etappe 2:** Profil, Rampentest, Zonenberechnung
+- [x] **Etappe 2:** Profil, Rampentest, Zonenberechnung
 - [ ] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
 - [ ] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
 - [ ] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
@@ -20,6 +20,10 @@ Nur für mich, Daten bleiben auf dem Gerät.
   bis in Etappe 2 der Rampentest echte Werte liefert.
   Nachgebessert: Demo-Schalter direkt auf der Startseite und im „Bereit?“-Fenster,
   automatisches Vollbild beim Start einer Fahrt, Kachel „App installieren“.
+- **Etappe 2 (erledigt, mit Demo geprüft, noch nicht am echten Kickr):** Profil bearbeitbar mit Zonentabellen,
+  Rampentest mit Auswertung, Vergleich zum letzten Test, Übernahme ins Profil und Erinnerung nach 8 Wochen.
+  Pulsschwelle = Puls, als der 1-Minuten-Durchschnitt die neue FTP erreicht. Ohne Kickr-Daten hält der Test an.
+  Einfahren und Ausrollen lassen sich abkürzen. Demo-Tests zählen nicht für Vergleich und Erinnerung echter Tests.
 - **Hosting:** Repo ist öffentlich, GitHub Pages ist aktiv: https://spotfight.github.io/Rollentrainer/
 
 ## Dateistruktur
@@ -42,6 +46,7 @@ js/ble/ftms.js          Wahoo Kickr Core über FTMS
 js/ble/heartrate.js     Polar H10 über Heart Rate Service
 js/sim/sim-trainer.js   Simulierter Kickr (Demo)
 js/sim/sim-heartrate.js Simulierter Pulsgurt (Demo)
+js/ramptest.js          Rampentest: Ablauf und Auswertung
 js/ride.js              Eine laufende Fahrt (Sekundentakt, Strecke, Verlauf)
 js/ui/ride-view.js      Anzeige des Fahrbildschirms
 js/ui/background.js     Gezeichnete Alpensee-Landschaft

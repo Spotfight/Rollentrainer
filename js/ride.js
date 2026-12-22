@@ -4,6 +4,7 @@
 import { Emitter } from './events.js';
 import { geraete } from './devices.js';
 
+// zielDauerSek und pulsZielVon/-Bis dürfen null sein (z. B. beim Rampentest).
 export class Fahrt extends Emitter {
   constructor({ name, zielDauerSek, pulsZielVon, pulsZielBis }) {
     super();
@@ -47,7 +48,7 @@ export class Fahrt extends Emitter {
     const kmh = w.geschwindigkeit ?? 0;
     this.strecke += kmh / 3.6; // 1 Sekunde
 
-    const imZiel = w.puls !== null && w.puls >= this.pulsZielVon && w.puls <= this.pulsZielBis;
+    const imZiel = this.pulsZielVon !== null && w.puls !== null && w.puls >= this.pulsZielVon && w.puls <= this.pulsZielBis;
     if (imZiel && this.imZielSeit === null) this.imZielSeit = t;
     if (!imZiel) this.imZielSeit = null;
 

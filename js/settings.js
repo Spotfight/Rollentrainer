@@ -17,7 +17,11 @@ export const STANDARD = {
   demoPuls: false,      // simulierter Pulsgurt, wenn kein echter verbunden ist
   trainerId: null,      // gemerkte Bluetooth-Geräte
   pulsId: null,
+  tests: [],            // Rampentests: {datum, ftp, lthr, besteMinute, pulsMax, demo}
 };
+
+const WOCHE_MS = 7 * 24 * 3600 * 1000;
+export const TEST_ALLE_WOCHEN = 8;
 
 let werte = laden();
 
@@ -38,6 +42,17 @@ export function lies(name) {
 /** Alle Werte (Kopie). */
 export function alle() {
   return { ...werte };
+}
+
+/** Letzter Rampentest – echte und Demo-Tests werden nie vermischt. */
+export function letzterTest(demo = false) {
+  return werte.tests.filter((t) => t.demo === demo).at(-1) ?? null;
+}
+
+/** Wochen seit dem letzten echten Test, oder null ohne Test. */
+export function wochenSeitTest() {
+  const t = letzterTest();
+  return t ? Math.floor((Date.now() - new Date(t.datum)) / WOCHE_MS) : null;
 }
 
 /** Einen oder mehrere Werte setzen und sofort speichern. */

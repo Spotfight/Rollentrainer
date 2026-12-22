@@ -25,6 +25,25 @@ export function pulsZoneIndex(puls, lthr) {
   return zonen.findIndex((z) => puls >= z.von && puls <= z.bis);
 }
 
+/** Leistungszonen als Liste [{name, von, bis}] in Watt. */
+export function leistungsZonen(ftp) {
+  const zonen = [];
+  let von = 0;
+  LEISTUNG_GRENZEN.forEach((p, i) => {
+    const g = Math.ceil((ftp * p) / 100); // erstes ganzes Watt der nächsten Zone
+    zonen.push({ name: `Z${i + 1}`, von, bis: g - 1 });
+    von = g;
+  });
+  zonen.push({ name: `Z${LEISTUNG_GRENZEN.length + 1}`, von, bis: Infinity });
+  return zonen;
+}
+
+/** Ziel-Pulsbereich für Grundlage = Z2. */
+export function grundlageAus(lthr) {
+  const z2 = pulsZonen(lthr)[1];
+  return { grundlageVon: z2.von, grundlageBis: z2.bis };
+}
+
 /** Index der Leistungszone (0 = Z1 … 5 = Z6). */
 export function leistungZoneIndex(watt, ftp) {
   const prozent = (watt / ftp) * 100;

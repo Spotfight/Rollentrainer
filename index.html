@@ -33,14 +33,15 @@
       <div class="panel naechste">
         <div class="klein">Nächste Einheit</div>
         <div class="naechste-name">Freie Fahrt</div>
-        <p class="neben">Der Trainingsplan kommt in Etappe 3. Bis dahin: frei fahren mit einstellbarer Leistung.</p>
+        <p class="neben">Der Trainingsplan kommt in Etappe 3.</p>
+        <p class="hinweis" id="test-hinweis" hidden></p>
         <button class="knopf knopf-gross knopf-akzent" data-aktion="freie-fahrt">Start</button>
       </div>
 
       <div class="start-knoepfe">
         <button class="knopf kachel-knopf" data-aktion="freie-fahrt">Freie Fahrt</button>
         <button class="knopf kachel-knopf" disabled>Seerunde<small>Etappe 6</small></button>
-        <button class="knopf kachel-knopf" disabled>Rampentest<small>Etappe 2</small></button>
+        <button class="knopf kachel-knopf" data-aktion="rampentest">Rampentest<small id="test-stand"></small></button>
         <button class="knopf kachel-knopf" disabled>Verlauf<small>Etappe 4</small></button>
         <button class="knopf kachel-knopf" data-aktion="profil">Profil &amp; Geräte</button>
         <button class="knopf kachel-knopf" data-aktion="vollbild" id="kachel-vollbild">Vollbild</button>
@@ -57,6 +58,27 @@
     </header>
 
     <div class="profil-raster">
+      <form class="panel" id="profil-formular" novalidate>
+        <h2>Profil</h2>
+        <label class="feld"><span>Gewicht</span><input type="number" inputmode="numeric" name="gewicht" min="30" max="200"><i>kg</i></label>
+        <label class="feld"><span>Alter</span><input type="number" inputmode="numeric" name="alter" min="10" max="100"><i>Jahre</i></label>
+        <label class="feld"><span>FTP</span><input type="number" inputmode="numeric" name="ftp" min="50" max="500"><i>W</i></label>
+        <label class="feld"><span>Pulsschwelle</span><input type="number" inputmode="numeric" name="lthr" min="90" max="210"><i>bpm</i></label>
+        <label class="feld"><span>Grundlage von</span><input type="number" inputmode="numeric" name="grundlageVon" min="70" max="200"><i>bpm</i></label>
+        <label class="feld"><span>Grundlage bis</span><input type="number" inputmode="numeric" name="grundlageBis" min="70" max="200"><i>bpm</i></label>
+        <p class="neben">Änderst du die Pulsschwelle, wird die Grundlage neu berechnet (Z2). Du kannst sie danach anpassen.</p>
+        <button class="knopf knopf-akzent" type="submit">Speichern</button>
+      </form>
+
+      <div class="panel">
+        <h2>Zonen</h2>
+        <div class="zonen-tabellen">
+          <table><caption>Puls (bpm)</caption><tbody id="zonen-puls"></tbody></table>
+          <table><caption>Leistung (W)</caption><tbody id="zonen-leistung"></tbody></table>
+        </div>
+        <p class="neben" id="letzter-test"></p>
+      </div>
+
       <div class="panel">
         <h2>Geräte</h2>
         <div class="geraet-zeile">
@@ -95,9 +117,6 @@
           <span>Simulierter Pulsgurt</span>
         </label>
         <p class="neben">Zum Testen ohne Trainer. Die Simulation reagiert auf Zielleistung und Steigung wie der echte Kickr.</p>
-        <h2 class="abstand-oben">Profil</h2>
-        <p class="neben">FTP <b data-wert="ftp"></b> W · Grundlage <b data-wert="grundlage"></b> bpm.
-          Bearbeiten kommt in Etappe 2.</p>
       </div>
     </div>
   </section>
@@ -130,7 +149,7 @@
         <div class="panel modus-panel">
           <div class="modus-kopf">
             <div class="klein" id="modus-titel">Freie Fahrt</div>
-            <div class="umschalter">
+            <div class="umschalter" id="modus-umschalter">
               <button class="knopf knopf-klein aktiv" data-modus="erg">ERG</button>
               <button class="knopf knopf-klein" data-modus="sim">Steigung</button>
             </div>
@@ -140,10 +159,11 @@
               <div class="modus-wert"><span id="modus-wert">120</span><small id="modus-einheit">W</small></div>
               <div class="neben" id="modus-info">Zielleistung</div>
             </div>
-            <div class="plus-minus">
+            <div class="plus-minus" id="plus-minus">
               <button class="knopf knopf-rund" id="minus" aria-label="weniger">−</button>
               <button class="knopf knopf-rund" id="plus" aria-label="mehr">+</button>
             </div>
+            <button class="knopf test-knopf" id="test-knopf" hidden>Rampe starten</button>
           </div>
         </div>
         <div class="panel verlauf-panel">
@@ -190,10 +210,24 @@
     <!-- Kurze Zusammenfassung (ausführlich in Etappe 4) -->
     <div class="ueberlagerung" id="ende-overlay" hidden>
       <div class="panel dialog">
-        <h2>Fahrt beendet</h2>
+        <h2 id="ende-titel">Fahrt beendet</h2>
         <div class="ende-werte" id="ende-werte"></div>
         <div class="dialog-knoepfe">
           <button class="knopf knopf-gross knopf-akzent" data-aktion="zurueck">Zur Startseite</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ergebnis des Rampentests -->
+    <div class="ueberlagerung" id="test-overlay" hidden>
+      <div class="panel dialog">
+        <h2>Ergebnis Rampentest</h2>
+        <div class="ende-werte" id="test-werte"></div>
+        <p class="neben" id="test-text"></p>
+        <p class="hinweis" id="test-demo" hidden>Demo: Diese Werte sind simuliert und nicht deine echten.</p>
+        <div class="dialog-knoepfe">
+          <button class="knopf" data-aktion="zurueck">Nicht übernehmen</button>
+          <button class="knopf knopf-gross knopf-akzent" id="knopf-uebernehmen">Ins Profil übernehmen</button>
         </div>
       </div>
     </div>
