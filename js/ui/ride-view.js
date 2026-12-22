@@ -28,7 +28,7 @@ export class FahrtAnsicht {
     this.modus = 'erg';
     this._ftpStand = ftp;
     this.zielWatt = this._startWatt(ftp);
-    this.steigung = 0;
+    this.staerke = 50; // % der Steigung, die am Kickr ankommen
 
     document.querySelectorAll('[data-modus]').forEach((k) =>
       k.addEventListener('click', () => this._setzeModus(k.dataset.modus))
@@ -100,15 +100,23 @@ export class FahrtAnsicht {
     this.sendeAnTrainer();
   }
 
+  /** Freie Fahrt mit den Steigungen der Straße? */
+  _aufStrecke() { return !this.programm && this.modus === 'sim'; }
+
   /** Steuerbefehl an den Trainer schicken (beim Start und bei Änderungen). */
   sendeAnTrainer() {
     if (this.programm) geraete.setzeZielleistung(this.programm.zielWatt);
     else if (this.modus === 'erg') geraete.setzeZielleistung(this.zielWatt);
-    else geraete.setzeSimulation({ steigung: this.steigung });
+    else {
+      const spuerbar = Math.round((this.fahrt?.steigung ?? 0) * this.staerke / 10) / 10;
+      geraete.setzeSimulation({ steigung: spuerbar });
+    }
+    if (this.fahrt) this.fahrt.mitSteigung = this._aufStrecke();
   }
 
   _setzeModus(modus) {
     this.modus = modus;
+    if (this.fahrt) this.fahrt.mitSteigung = this._aufStrecke();
     this._zeigeModus();
     if (this.fahrt?.laeuft) this.sendeAnTrainer();
   }
@@ -127,7 +135,7 @@ export class FahrtAnsicht {
     if (this.modus === 'erg') {
       this.zielWatt = Math.min(600, Math.max(40, this.zielWatt + richtung * 10));
     } else {
-      this.steigung = Math.min(15, Math.max(-10, Math.round((this.steigung + richtung * 0.5) * 10) / 10));
+      this.staerke = Math.min(100, Math.max(0, this.staerke + richtung * 10));
     }
     this._zeigeModus();
     if (this.fahrt?.laeuft) this.sendeAnTrainer();
@@ -189,9 +197,10 @@ export class FahrtAnsicht {
       $('modus-einheit').textContent = 'W';
       $('modus-info').textContent = 'Zielleistung (ERG)';
     } else {
-      $('modus-wert').textContent = this.steigung.toLocaleString('de-DE', { minimumFractionDigits: 1 });
+      const s = Math.round((this.fahrt?.steigung ?? 0) * 10) / 10;
+      $('modus-wert').textContent = `${s > 0 ? '+' : s < 0 ? '−' : ''}${zahl(Math.abs(s), 1)}`;
       $('modus-einheit').textContent = '%';
-      $('modus-info').textContent = 'Steigung wie auf der Straße';
+      $('modus-info').textContent = `Steigung · ${this.staerke} % spürbar`;
     }
   }
 
@@ -240,6 +249,11 @@ export class FahrtAnsicht {
     const sek = f.sekunden;
     $('w-zeit').textContent = zeitText(sek);
     $('w-strecke').textContent = zahl(f.strecke / 1000, 2);
+    $('w-tempo').textContent = `km · ${Math.round(f.tempo * 3.6)} km/h`;
+    if (this._aufStrecke()) {
+      this.sendeAnTrainer(); // Steigung ändert sich beim Fahren
+      this._zeigeModus();
+    }
     if (this.programm) this._zeigeModus();
     else $('fortschritt-balken').style.width = `${Math.min(100, (sek / f.zielDauerSek) * 100)}%`;
     zeichnePulsVerlauf($('puls-verlauf'), f.proben, f.pulsZielVon, f.pulsZielBis);

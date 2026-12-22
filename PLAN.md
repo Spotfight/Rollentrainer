@@ -9,7 +9,7 @@ Nur für mich, Daten bleiben auf dem Gerät.
 - [x] **Etappe 2:** Profil, Rampentest, Zonenberechnung
 - [x] **Etappe 3:** Trainingsplan und Workouts im ERG-Modus
 - [x] **Etappe 4:** Pulsgesteuerter Modus, Fahrten speichern, Zusammenfassung, Verlauf, Vergleich mit früheren Trainings
-- [ ] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
+- [x] **Etappe 5:** 3D-Welt Alpensee, endlos, Physik + Steigung an Kickr
 - [ ] **Etappe 6:** Seerunde mit Bestzeit und Geist, Feinschliff
 - [ ] **Etappe 7:** Richtige Android-App, Training läuft im Hintergrund weiter
 
@@ -32,6 +32,11 @@ Nur für mich, Daten bleiben auf dem Gerät.
   Die laufende Fahrt wird alle 10 s zwischengespeichert und lässt sich nach einem Abbruch fortsetzen (bis 6 Std).
   Länge von freier Fahrt und Grundlage ist vor dem Start einstellbar (15–180 Min, Standard bleibt).
   Puls-Drift ohne die ersten 5 Min und ohne das freie Weiterfahren. Demo-Fahrten zählen nie mit echten zusammen.
+- **Etappe 5 (erledigt, mit Demo geprüft, noch nicht am Handy und am echten Kickr):** 3D-Alpensee mit endloser Straße.
+  Three.js liegt als Auszug im Projekt (`js/lib`) statt auf einem CDN, damit die App offline läuft.
+  Reicht die Leistung nicht, sinkt erst die Auflösung, dann schaltet die App auf den gezeichneten Hintergrund.
+  Tempo und Strecke rechnet die App selbst aus Watt, Gewicht und Steigung. „Strecke“ in der freien Fahrt
+  schickt die Steigung an den Kickr (Standard 50 % spürbar, mit +/- verstellbar).
 - **Hosting:** Repo ist öffentlich, GitHub Pages ist aktiv: https://spotfight.github.io/Rollentrainer/
 
 ## Dateistruktur
@@ -61,6 +66,12 @@ js/pulsregler.js        Pulsgesteuerter Modus: Leistung nach Puls regeln
 js/speicher.js          Fahrten in der IndexedDB
 js/auswertung.js        Zusammenfassung, Drift, Vergleichsfahrt
 js/ride.js              Eine laufende Fahrt (Sekundentakt, Strecke, Verlauf)
+js/lib/three.js         Auszug aus Three.js
+js/welt/strecke.js      Endlose Straße: Lage, Höhe, Steigung
+js/welt/zufall.js       Wiederholbarer Zufall
+js/welt/ferne.js        Himmel, Berge, See
+js/welt/abschnitt.js    100-m-Stücke: Gelände, Straße, Bäume
+js/welt/welt.js         Kamera, Zeichnen, Qualitätsanpassung
 js/ui/ride-view.js      Anzeige des Fahrbildschirms
 js/ui/background.js     Gezeichnete Alpensee-Landschaft
 js/ui/hr-chart.js       Mini-Pulsverlauf
@@ -75,7 +86,7 @@ js/ui/verlauf.js        Seiten Verlauf und Fahrt im Detail
 ### Rahmen
 - Statische Web-App ohne Build-Schritt, ausgeliefert über GitHub Pages (dieses Repo, Branch main, Root).
 - Läuft in Chrome auf Android (Samsung Galaxy S20 FE), soll auch in Chrome am PC funktionieren.
-- Reines HTML/CSS/JavaScript (ES-Module erlaubt). Keine Frameworks. Einzige Ausnahme später: Three.js (per CDN) für die 3D-Welt.
+- Reines HTML/CSS/JavaScript (ES-Module erlaubt). Keine Frameworks. Einzige Ausnahme: Three.js für die 3D-Welt.
 - Oberfläche komplett auf Deutsch. Querformat. Große Touch-Flächen (mind. 44 px).
 - Grundsatz: Es muss zuverlässig funktionieren, ohne Schnickschnack. Lieber wenige Funktionen, die sicher laufen.
 - Als PWA (manifest + Service Worker), damit sie auf den Startbildschirm kann und offline startet.

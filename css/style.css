@@ -35,6 +35,8 @@ html, body {
   z-index: 0;
 }
 
+#welt { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+
 h1 { font-size: 1.3rem; margin: 0; font-weight: 700; }
 h2 { font-size: 1.05rem; margin: 0 0 10px; font-weight: 600; }
 p { margin: 6px 0; }
@@ -419,4 +421,41 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
   .naechste-name { font-size: 1.3rem; }
   .naechste .knopf-gross { min-height: 48px; }
   .naechste .hinweis { font-size: 0.85rem; }
+}
+
+/* ============ Fahren in der 3D-Landschaft ============ */
+/* Unschärfe über bewegtem Bild kostet am Handy viel Leistung. */
+.mit-welt .panel, .mit-welt .pille { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.mit-welt { --panel: rgba(12, 20, 28, 0.66); }
+.mit-welt .dialog { background: rgba(12, 20, 28, 0.92); }
+
+/* Knöpfe in der Kopfzeile vor hellem Himmel lesbar halten */
+.mit-welt .fahrt-titel .knopf { background: var(--panel); }
+.mit-welt .fahrt-titel .knopf-stopp { background: rgba(122, 44, 36, 0.85); }
+
+/* Alle Werte am Rand, Mitte offen */
+.mit-welt .fahrt-mitte { grid-template-columns: minmax(190px, 25%) minmax(256px, 32%); justify-content: space-between; align-items: start; }
+.mit-welt .rechts-spalte { max-height: 100%; }
+.mit-welt .verlauf-panel { flex: none; height: clamp(56px, 19vh, 110px); padding: 6px 10px; }
+.mit-welt .verlauf-panel .klein { font-size: 0.66rem; }
+.mit-welt .puls-zahl { font-size: clamp(2.6rem, 15vh, 5rem); margin-bottom: 6px; }
+.mit-welt .zonen-leiste { margin-bottom: 4px; }
+.mit-welt .zonen-leiste div { padding: 2px 0; font-size: 0.72rem; }
+.mit-welt .modus-panel { gap: 4px; }
+.mit-welt .modus-kopf .klein { letter-spacing: 0.03em; font-size: 0.74rem; }
+.mit-welt .modus-wert { font-size: clamp(1.4rem, 7vh, 2.2rem); align-self: center; }
+.mit-welt .modus-panel { padding: 8px 10px; }
+.mit-welt .modus-wert-zeile { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+.mit-welt .modus-wert-zeile > div:first-child { display: contents; }
+.mit-welt #modus-info { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+.mit-welt .test-knopf { grid-column: 1 / -1; grid-row: 3; min-height: 48px; margin-top: 4px; }
+.mit-welt .plus-minus { gap: 8px; }
+.mit-welt .knopf-rund { width: 44px; height: 44px; font-size: 1.5rem; }
+.mit-welt .modus-panel .knopf-klein { padding: 0 10px; font-size: 0.85rem; }
+.mit-welt .kachel { padding: 4px 12px; }
+.mit-welt .kachel .klein { font-size: 0.68rem; }
+.mit-welt .kachel-wert { font-size: clamp(1.2rem, 6vh, 2rem); }
+.mit-welt .warnung { position: static; margin-top: 4px; text-align: center; }
+@media (max-height: 335px) {
+  .mit-welt .verlauf-panel { display: none; }
 }

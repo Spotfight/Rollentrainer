@@ -16,6 +16,8 @@
 <body>
   <!-- Gezeichnete Landschaft im Hintergrund -->
   <canvas id="hintergrund" aria-hidden="true"></canvas>
+  <!-- 3D-Landschaft beim Fahren -->
+  <canvas id="welt" aria-hidden="true" hidden></canvas>
 
   <!-- ===================== STARTSEITE ===================== -->
   <section id="seite-start" class="seite">
@@ -173,7 +175,13 @@
       </div>
 
       <div class="panel">
-        <h2>Demo-Modus</h2>
+        <h2>Landschaft</h2>
+        <label class="schalter">
+          <input type="checkbox" id="schalter-welt">
+          <span>3D-Landschaft beim Fahren</span>
+        </label>
+        <p class="neben">Ausschalten, falls es ruckelt oder der Akku zu schnell leer wird.</p>
+        <h2 class="abstand-oben">Demo-Modus</h2>
         <label class="schalter">
           <input type="checkbox" id="demo-trainer">
           <span>Simulierter Kickr</span>
@@ -218,7 +226,7 @@
             <button class="knopf knopf-klein" id="block-weiter" hidden>Überspringen</button>
             <div class="umschalter" id="modus-umschalter">
               <button class="knopf knopf-klein aktiv" data-modus="erg">ERG</button>
-              <button class="knopf knopf-klein" data-modus="sim">Steigung</button>
+              <button class="knopf knopf-klein" data-modus="sim">Strecke</button>
             </div>
           </div>
           <div class="modus-wert-zeile">
@@ -245,7 +253,7 @@
         <div class="panel kachel"><div class="klein">Leistung</div><div class="kachel-wert"><span id="w-leistung">--</span><small>W</small></div></div>
         <div class="panel kachel"><div class="klein">Trittfrequenz</div><div class="kachel-wert"><span id="w-kadenz">--</span><small>U/min</small></div></div>
         <div class="panel kachel"><div class="klein">Zeit</div><div class="kachel-wert"><span id="w-zeit">0:00</span><small id="w-zielzeit">/ 45:00</small></div></div>
-        <div class="panel kachel"><div class="klein">Strecke</div><div class="kachel-wert"><span id="w-strecke">0,00</span><small>km</small></div></div>
+        <div class="panel kachel"><div class="klein">Strecke</div><div class="kachel-wert"><span id="w-strecke">0,00</span><small id="w-tempo">km</small></div></div>
       </div>
       <div class="fortschritt"><div id="fortschritt-balken"></div></div>
     </div>

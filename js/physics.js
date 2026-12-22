@@ -22,6 +22,21 @@ export function leistungFuer(v, steigungProzent, gesamtGewicht) {
 }
 
 /**
+ * Geschwindigkeit (m/s) eine Sekunde später: mit Schwung, also langsamem
+ * Beschleunigen und Ausrollen.
+ */
+export function rolleWeiter(v, leistung, steigungProzent, gesamtGewicht) {
+  const SCHRITTE = 10;
+  for (let i = 0; i < SCHRITTE; i++) {
+    const tempo = Math.max(v, 1); // beim Anfahren nicht durch 0 teilen
+    const widerstand = leistungFuer(tempo, steigungProzent, gesamtGewicht) / tempo;
+    const kraft = Math.min(leistung / tempo, 250) - widerstand;
+    v = Math.max(0, v + (kraft / gesamtGewicht) / SCHRITTE);
+  }
+  return Math.min(v, 25);
+}
+
+/**
  * Geschwindigkeit (m/s) bei gegebener Leistung (W) und Steigung (%).
  * Gelöst durch Intervallhalbierung: zuverlässig, auch bergab.
  */

@@ -19,7 +19,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '4.1';
+const VERSION = '5.0';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -56,6 +56,7 @@ let detailId = null; // angezeigte Fahrt auf der Detailseite
 let planPlatz = null; // { woche, platz } der laufenden Einheit
 
 function zeige(seite) {
+  weltSchalten(seite === 'fahrt');
   document.querySelectorAll('.seite').forEach((s) => {
     s.hidden = s.id !== `seite-${seite}`;
   });
@@ -86,6 +87,47 @@ window.addEventListener('hashchange', () => {
   zeige(ziel);
 });
 
+// ---------- 3D-Landschaft ----------
+let welt = null;       // wird erst bei der ersten Fahrt geladen
+let weltLaden = null;
+let weltGewuenscht = false;
+
+function weltAufgeben(text) {
+  einstellungen.setze({ welt3d: false });
+  weltSchalten(false);
+  welt = null;
+  weltLaden = null;
+  // Ein neuer Versuch braucht eine frische Zeichenfläche.
+  $('welt').replaceWith($('welt').cloneNode());
+  melde(text, 'fehler');
+}
+
+/** Welt zeigen und fahren lassen – oder anhalten, damit sie keinen Akku kostet. */
+async function weltSchalten(an) {
+  weltGewuenscht = an && einstellungen.lies('welt3d');
+  // Mit Landschaft liegen alle Werte am Rand, die Mitte bleibt frei.
+  $('seite-fahrt').classList.toggle('mit-welt', einstellungen.lies('welt3d'));
+  if (!weltGewuenscht) {
+    welt?.stopp();
+    $('welt').hidden = true;
+    return;
+  }
+  try {
+    weltLaden ??= import('./welt/welt.js').then(({ Welt }) => new Welt(
+      $('welt'),
+      () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0 }),
+      () => weltAufgeben('Die 3D-Landschaft läuft auf diesem Gerät nicht flüssig und ist jetzt aus. Deine Fahrt geht normal weiter.'),
+    ));
+    welt = await weltLaden;
+    if (!weltGewuenscht) return; // inzwischen wieder weg
+    $('welt').hidden = false;
+    welt.start();
+  } catch (e) {
+    console.warn('3D nicht möglich', e);
+    weltAufgeben('Die 3D-Landschaft lässt sich hier nicht starten. Du fährst mit dem gezeichneten Hintergrund.');
+  }
+}
+
 // ---------- Status-Pillen ----------
 const NAMEN = { trainer: 'Kickr Core', puls: 'Polar H10' };
 const zustand = {
@@ -112,7 +154,9 @@ function pillenZeichnen() {
       const knopf = document.createElement('button');
       knopf.className = `pille ${z.status}`;
       knopf.innerHTML = `<span class="punkt"></span><span></span>`;
-      knopf.lastChild.textContent = statusText(art);
+      // Beim Fahren kurz: Der grüne Punkt sagt schon "verbunden".
+      const kurz = z.status === 'verbunden' && box.closest('#seite-fahrt');
+      knopf.lastChild.textContent = kurz ? NAMEN[art] : statusText(art);
       if (z.istDemo) {
         const demo = document.createElement('span');
         demo.className = 'demo';
@@ -221,6 +265,7 @@ formular.addEventListener('submit', (e) => {
 });
 
 function profilAnzeigen() {
+  $('schalter-welt').checked = einstellungen.lies('welt3d');
   $('demo-trainer').checked = einstellungen.lies('demoTrainer');
   $('demo-puls').checked = einstellungen.lies('demoPuls');
   for (const feld of felder) {
@@ -235,6 +280,7 @@ function profilAnzeigen() {
   $('bt-hinweis').hidden = bluetoothVorhanden();
 }
 
+$('schalter-welt').addEventListener('change', (e) => einstellungen.setze({ welt3d: e.target.checked }));
 $('demo-trainer').addEventListener('change', (e) => {
   einstellungen.setze({ demoTrainer: e.target.checked });
   geraete.aktualisiereDemo();

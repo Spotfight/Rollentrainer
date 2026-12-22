@@ -3,6 +3,9 @@
 
 import { Emitter } from './events.js';
 import { geraete } from './devices.js';
+import * as einstellungen from './settings.js';
+import { rolleWeiter, KONSTANTEN } from './physics.js';
+import { steigungBei } from './welt/strecke.js';
 
 // zielDauerSek und pulsZielVon/-Bis dürfen null sein (z. B. beim Rampentest).
 export class Fahrt extends Emitter {
@@ -18,6 +21,9 @@ export class Fahrt extends Emitter {
     this.pulsZielBis = pulsZielBis;
     this.proben = [];       // eine Probe pro Sekunde
     this.strecke = 0;       // Meter
+    this.tempo = 0;         // m/s, aus Leistung und Steigung berechnet
+    this.mitSteigung = false; // nur beim freien Fahren auf der Strecke, nie im ERG-Modus
+    this._taktZeit = 0;
     this.imZielSeit = null; // Sekunde, ab der der Puls im Zielbereich ist
     this.laeuft = false;
     this._timer = null;
@@ -55,6 +61,15 @@ export class Fahrt extends Emitter {
     return f;
   }
 
+  /** Aktuelle Steigung in %, im ERG-Modus immer 0. */
+  get steigung() { return this.mitSteigung ? steigungBei(this.strecke) : 0; }
+
+  /** Strecke zwischen zwei Sekunden weitergedacht, für eine flüssige 3D-Fahrt. */
+  get streckeJetzt() {
+    if (!this.laeuft || !this._taktZeit) return this.strecke;
+    return this.strecke + this.tempo * Math.min(1.2, (Date.now() - this._taktZeit) / 1000);
+  }
+
   /** Zielbereich ändern (pulsgesteuerter Modus). */
   setzePulsZiel(von, bis) {
     this.pulsZielVon = von;
@@ -73,8 +88,11 @@ export class Fahrt extends Emitter {
 
   _sekunde(t) {
     const w = geraete.aktuell();
-    const kmh = w.geschwindigkeit ?? 0;
-    this.strecke += kmh / 3.6; // 1 Sekunde
+    // Tempo selbst rechnen: Der Kickr kennt nur sein Schwungrad, das vom Gang abhängt.
+    const gewicht = einstellungen.lies('gewicht') + KONSTANTEN.radGewicht;
+    this.tempo = rolleWeiter(this.tempo, w.leistung ?? 0, this.steigung, gewicht);
+    this.strecke += this.tempo; // 1 Sekunde
+    this._taktZeit = Date.now();
 
     const imZiel = this.pulsZielVon !== null && w.puls !== null && w.puls >= this.pulsZielVon && w.puls <= this.pulsZielBis;
     if (imZiel && this.imZielSeit === null) this.imZielSeit = t;
@@ -85,7 +103,7 @@ export class Fahrt extends Emitter {
       puls: w.puls,
       leistung: w.leistung,
       kadenz: w.kadenz,
-      geschwindigkeit: kmh,
+      geschwindigkeit: this.tempo * 3.6,
       strecke: this.strecke,
     };
     this.proben.push(probe);

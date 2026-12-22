@@ -15,6 +15,7 @@ export const STANDARD = {
   grundlageBis: 130,
   demoTrainer: false,   // simulierter Kickr statt echtem
   demoPuls: false,      // simulierter Pulsgurt, wenn kein echter verbunden ist
+  welt3d: true,         // 3D-Landschaft beim Fahren
   trainerId: null,      // gemerkte Bluetooth-Geräte
   pulsId: null,
   planErledigt: {},     // abgehakte Einheiten, siehe plan.js

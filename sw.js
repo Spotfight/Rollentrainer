@@ -4,7 +4,7 @@
 // neueste Version (wichtig, solange wir viel ändern). Ohne Internet wird die
 // zuletzt gespeicherte Version genommen. Schriften kommen aus dem Speicher.
 
-const SPEICHER = 'rollentrainer-v6';
+const SPEICHER = 'rollentrainer-v7';
 
 const DATEIEN = [
   './',
@@ -28,6 +28,12 @@ const DATEIEN = [
   './js/pulsregler.js',
   './js/speicher.js',
   './js/auswertung.js',
+  './js/lib/three.js',
+  './js/welt/strecke.js',
+  './js/welt/zufall.js',
+  './js/welt/ferne.js',
+  './js/welt/abschnitt.js',
+  './js/welt/welt.js',
   './js/ble/common.js',
   './js/ble/ftms.js',
   './js/ble/heartrate.js',
