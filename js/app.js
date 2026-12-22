@@ -19,7 +19,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '5.0';
+const VERSION = '5.1';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -115,7 +115,7 @@ async function weltSchalten(an) {
   try {
     weltLaden ??= import('./welt/welt.js').then(({ Welt }) => new Welt(
       $('welt'),
-      () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0 }),
+      () => ({ strecke: fahrt?.streckeJetzt ?? 0, tempo: fahrt?.laeuft ? fahrt.tempo : 0, kadenz: fahrt?.laeuft ? geraete.aktuell().kadenz ?? 0 : 0 }),
       () => weltAufgeben('Die 3D-Landschaft läuft auf diesem Gerät nicht flüssig und ist jetzt aus. Deine Fahrt geht normal weiter.'),
     ));
     welt = await weltLaden;

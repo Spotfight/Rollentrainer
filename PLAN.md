@@ -32,7 +32,8 @@ Nur für mich, Daten bleiben auf dem Gerät.
   Die laufende Fahrt wird alle 10 s zwischengespeichert und lässt sich nach einem Abbruch fortsetzen (bis 6 Std).
   Länge von freier Fahrt und Grundlage ist vor dem Start einstellbar (15–180 Min, Standard bleibt).
   Puls-Drift ohne die ersten 5 Min und ohne das freie Weiterfahren. Demo-Fahrten zählen nie mit echten zusammen.
-- **Etappe 5 (erledigt, mit Demo geprüft, noch nicht am Handy und am echten Kickr):** 3D-Alpensee mit endloser Straße.
+- **Etappe 5 (erledigt, mit Demo geprüft, noch nicht am Handy und am echten Kickr):** 3D-Alpensee mit endloser Straße,
+  die Kamera folgt der eigenen Figur auf dem Rad.
   Three.js liegt als Auszug im Projekt (`js/lib`) statt auf einem CDN, damit die App offline läuft.
   Reicht die Leistung nicht, sinkt erst die Auflösung, dann schaltet die App auf den gezeichneten Hintergrund.
   Tempo und Strecke rechnet die App selbst aus Watt, Gewicht und Steigung. „Strecke“ in der freien Fahrt
@@ -71,6 +72,7 @@ js/welt/strecke.js      Endlose Straße: Lage, Höhe, Steigung
 js/welt/zufall.js       Wiederholbarer Zufall
 js/welt/ferne.js        Himmel, Berge, See
 js/welt/abschnitt.js    100-m-Stücke: Gelände, Straße, Bäume
+js/welt/fahrer.js       Figur auf dem Rad, tritt in echter Trittfrequenz
 js/welt/welt.js         Kamera, Zeichnen, Qualitätsanpassung
 js/ui/ride-view.js      Anzeige des Fahrbildschirms
 js/ui/background.js     Gezeichnete Alpensee-Landschaft
@@ -165,7 +167,7 @@ In freier Fahrt und auf Rundstrecken wird die Steigung an den Kickr gesendet (au
 
 ### 3D-Welt (Etappe 5)
 - Three.js, stilisiert aber stimmungsvoll: Alpensee mit Schneebergen, Spiegelung, Wald, Wiese, Nadelbäume, Asphaltstraße, Morgenlicht, Dunst.
-- Endlose, prozedurale Straße mit sanften Kurven und Steigungen (±3 %). Kamera ~1,5 m.
+- Endlose, prozedurale Straße mit sanften Kurven und Steigungen (±3 %). Kamera hinter dem Fahrer.
 - Flüssig auf dem S20 FE (Ziel 60 fps, automatische Qualitätsanpassung).
 - Erweiterbar für weitere Landschaften (Küste, Toskana).
 
