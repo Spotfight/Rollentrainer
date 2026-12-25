@@ -16,9 +16,10 @@ const MUSTER = {
     // Am Halsausschnitt läuft das Muster zusammen, dort bleibt der Stoff einfarbig.
     if (arm || (zeile < 4.0 && dick > 0.1)) f = mix(f, zweite, kante(0.0185 - length(d)));`,
   halb: 'if (!arm) f = mix(f, zweite, kante(-0.02 - hoch)); else f = mix(f, zweite, kante(hoch - 0.15));',
-  regenbogen: `
+  // Eigenes Champion-Trikot: Türkis, Weiß, Gold. Bewusst nicht die Regenbogenstreifen, die sind eine Marke der UCI.
+  champion: `
     float b = arm ? (hoch - 0.12) / 0.013 : (0.10 - hoch) / 0.034;
-    if (b > 0.0 && b < 5.0) f = b < 1.0 ? vec3(0.03, 0.16, 0.63) : b < 2.0 ? vec3(0.76, 0.04, 0.03) : b < 3.0 ? vec3(0.016, 0.02, 0.027) : b < 4.0 ? vec3(0.88, 0.63, 0.04) : vec3(0.03, 0.35, 0.08);`,
+    if (b > 0.0 && b < 4.2) f = b < 2.2 ? vec3(0.008, 0.46, 0.38) : b < 2.8 ? vec3(0.9) : vec3(0.87, 0.456, 0.022);`,
 };
 
 export function bemalt(muster, farben) {
@@ -53,7 +54,7 @@ export function bemalt(muster, farben) {
           dick = length(vec2(vOrt.x / 1.15, length(p) - 0.79));
         }
         vec3 f = vColor.rgb;
-        ${MUSTER[muster]}
+        ${MUSTER[muster === 'regenbogen' ? 'champion' : muster]}
         diffuseColor.rgb = lampe * f;
       }`);
   };

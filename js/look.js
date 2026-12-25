@@ -10,7 +10,8 @@ export const LOOK_WAHL = {
   rahmen: ['#e9edf0', '#22282e', '#e2493f', '#3f7fd0', '#2fb98a', '#f08a3c', '#ec7fa8', '#19c3cf', '#c6f02e', GOLD],
 };
 export const LOOK_NAMEN = { trikot: 'Trikot', muster: 'Muster', helm: 'Helm', rahmen: 'Rad' };
-export const MUSTER = { uni: 'Einfarbig', streifen: 'Streifen', punkte: 'Punkte', halb: 'Zweifarbig', regenbogen: 'Weltmeister' };
+// "regenbogen" ist der alte Name des Champion-Trikots und bleibt wegen gespeicherter Einstellungen.
+export const MUSTER = { uni: 'Einfarbig', streifen: 'Streifen', punkte: 'Punkte', halb: 'Zweifarbig', regenbogen: 'Champion' };
 
 // Was es erst ab einem Level oder mit einem Abzeichen gibt
 export const BELOHNUNGEN = [
@@ -19,7 +20,7 @@ export const BELOHNUNGEN = [
   { teil: 'muster', wert: 'halb', name: 'Zweifarbiges Trikot', level: 4 },
   { teil: 'rahmen', wert: '#c6f02e', name: 'Neonrad', level: 5 },
   { teil: 'trikot', wert: '#7d1f3c', name: 'Trikot in Weinrot', level: 6 },
-  { teil: 'muster', wert: 'regenbogen', name: 'Weltmeistertrikot', level: 8 },
+  { teil: 'muster', wert: 'regenbogen', name: 'Champion-Trikot', level: 8 },
   { teil: 'rahmen', wert: GOLD, name: 'Goldrad', level: 10 },
   { teil: 'trikot', wert: GOLD, name: 'Goldtrikot', abzeichen: 'bestzeit' },
   { teil: 'trikot', wert: '#27408f', name: 'Trikot in Nachtblau', abzeichen: 'nacht' },
