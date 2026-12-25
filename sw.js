@@ -2,15 +2,17 @@
 //
 // Strategie "erst Netz, dann Speicher": Wenn Internet da ist, kommt immer die
 // neueste Version (wichtig, solange wir viel ändern). Ohne Internet wird die
-// zuletzt gespeicherte Version genommen. Schriften kommen aus dem Speicher.
+// zuletzt gespeicherte Version genommen.
 
-const SPEICHER = 'rollentrainer-v17';
+const SPEICHER = 'rollentrainer-v18';
 
 const DATEIEN = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/style.css',
+  './fonts/inter.woff2',
+  './fonts/space-grotesk.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -80,21 +82,6 @@ self.addEventListener('fetch', (e) => {
   const anfrage = e.request;
   if (anfrage.method !== 'GET') return;
   const url = new URL(anfrage.url);
-
-  // Google Fonts: einmal laden, dann aus dem Speicher.
-  if (url.hostname.endsWith('googleapis.com') || url.hostname.endsWith('gstatic.com')) {
-    e.respondWith(
-      caches.match(anfrage).then((treffer) =>
-        treffer ||
-        fetch(anfrage).then((antwort) => {
-          const kopie = antwort.clone();
-          caches.open(SPEICHER).then((c) => c.put(anfrage, kopie));
-          return antwort;
-        })
-      )
-    );
-    return;
-  }
 
   if (url.origin !== location.origin) return;
 
