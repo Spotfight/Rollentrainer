@@ -4,7 +4,7 @@
 // neueste Version (wichtig, solange wir viel ändern). Ohne Internet wird die
 // zuletzt gespeicherte Version genommen. Schriften kommen aus dem Speicher.
 
-const SPEICHER = 'rollentrainer-v14';
+const SPEICHER = 'rollentrainer-v15';
 
 const DATEIEN = [
   './',

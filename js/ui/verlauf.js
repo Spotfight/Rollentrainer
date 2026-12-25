@@ -2,8 +2,8 @@
 
 import * as speicher from '../speicher.js';
 import * as einstellungen from '../settings.js';
-import { verdichte, vergleichsfahrt, wattBeiPuls } from '../auswertung.js';
-import { linienDiagramm } from './diagramm.js';
+import { kilometer, verdichte, vergleichsfahrt, wattBeiPuls } from '../auswertung.js';
+import { balkenDiagramm, linienDiagramm } from './diagramm.js';
 import { zeitText } from './ride-view.js';
 import { WELTEN } from '../welt/welten.js';
 
@@ -46,8 +46,10 @@ export async function verlaufAnzeigen(demo) {
   $('fahrten-liste').innerHTML = alle.map((f) => `
     <button class="fahrt-zeile" data-aktion="detail" data-id="${f.id}">
       <span><b>${f.name}</b> ${f.demo ? DEMO : ''}<small>${datum(f.datum)} · ${zeitText(f.dauer)}</small></span>
-      <span>${zahl(f.leistung)} W<small>${zahl(f.puls)} bpm</small></span>
+      <span>${zahl(f.strecke / 1000, 1)} km<small>${zahl(f.leistung)} W · ${zahl(f.puls)} bpm</small></span>
     </button>`).join('') || '<p class="neben">Noch keine Fahrten. Ab einer Minute wird jede Fahrt gespeichert.</p>';
+
+  kilometerAnzeigen(alle);
 
   const von = einstellungen.lies('grundlageVon');
   const bis = einstellungen.lies('grundlageBis');
@@ -65,6 +67,30 @@ export async function verlaufAnzeigen(demo) {
     xText: (t) => datum(t),
     xMarken: punkte.length > 1 ? [punkte[0][0], punkte.at(-1)[0]] : punkte.map((p) => p[0]),
     mitPunkten: true,
+  });
+}
+
+function kilometerAnzeigen(alle) {
+  const k = kilometer(alle);
+  const jetzt = new Date();
+  const stunden = k.dauer / 3600;
+  const kacheln = [
+    ['Gesamt', k.gesamt, `${zahl(k.fahrten)} ${k.fahrten === 1 ? 'Fahrt' : 'Fahrten'} · ${zahl(stunden, stunden < 10 ? 1 : 0)} Std`],
+    ['Dieses Jahr', k.jahr, String(jetzt.getFullYear())],
+    ['Dieser Monat', k.monat, jetzt.toLocaleDateString('de-DE', { month: 'long' })],
+    ['Diese Woche', k.woche, 'seit Montag'],
+  ];
+  $('km-kacheln').innerHTML = kacheln.map(([name, km, text]) => `
+    <div class="panel"><span class="klein">${name}</span><b>${zahl(km, km < 100 ? 1 : 0)}<i> km</i></b><small>${text}</small></div>`).join('');
+  $('km-leer').hidden = k.fahrten > 0;
+  balkenDiagramm($('km-diagramm'), {
+    name: 'Kilometer pro Monat',
+    einheit: 'km',
+    balken: k.monate.map(({ von, km }) => ({
+      kurz: von.toLocaleDateString('de-DE', { month: 'short' }).slice(0, 3),
+      lang: von.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }),
+      wert: km,
+    })),
   });
 }
 

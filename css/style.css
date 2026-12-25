@@ -198,6 +198,17 @@ small { font-size: 0.45em; color: var(--neben); margin-left: 0.25em; font-weight
 
 /* ============ Verlauf und Vergleich ============ */
 .verlauf-raster { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--abstand); }
+.km-kacheln { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--abstand); }
+.km-kacheln .panel { padding: 7px 12px; min-width: 0; }
+.km-kacheln .klein { display: block; font-size: 0.68rem; white-space: nowrap; }
+.km-kacheln b { font: 700 1.35rem var(--zahl); white-space: nowrap; }
+.km-kacheln i { font: 500 0.8rem var(--zahl); color: var(--neben); }
+.km-kacheln small { display: block; margin: 0; font-size: 0.74rem; color: var(--neben); white-space: nowrap; }
+.km-kacheln .panel:first-child b { color: var(--mint); }
+.verlauf-diagramme { display: flex; flex-direction: column; gap: var(--abstand); min-height: 0; min-width: 0; overflow: auto; }
+.verlauf-diagramme .diagramm-panel { flex: 1 0 205px; }
+.diagramm .balken { fill: var(--mint); }
+.diagramm .wert { fill: var(--text); font-weight: 600; }
 .fahrten-liste, .detail-werte { overflow: auto; }
 .fahrt-zeile {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;

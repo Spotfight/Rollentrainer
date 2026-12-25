@@ -48,7 +48,7 @@
         <button class="knopf kachel-knopf" data-aktion="workouts">Workouts</button>
         <button class="knopf kachel-knopf" data-aktion="erfolge">Erfolge<small id="erfolge-stand"></small></button>
         <button class="knopf kachel-knopf" data-aktion="rampentest">Rampentest<small id="test-stand"></small></button>
-        <button class="knopf kachel-knopf" data-aktion="verlauf">Verlauf</button>
+        <button class="knopf kachel-knopf" data-aktion="verlauf">Verlauf<small id="km-stand"></small></button>
         <button class="knopf kachel-knopf" data-aktion="profil">Profil &amp; Geräte</button>
         <button class="knopf kachel-knopf" data-aktion="vollbild" id="kachel-vollbild">Vollbild</button>
       </div>
@@ -74,13 +74,21 @@
       <h1>Verlauf</h1>
       <span></span>
     </header>
+    <div class="km-kacheln" id="km-kacheln"></div>
     <div class="verlauf-raster">
       <div class="panel fahrten-liste" id="fahrten-liste"></div>
+      <div class="verlauf-diagramme">
+      <div class="panel diagramm-panel">
+        <h2>Kilometer pro Monat</h2>
+        <p class="neben" id="km-leer">Noch keine echte Fahrt. Demo-Fahrten zählen hier nicht mit.</p>
+        <div class="diagramm-box" id="km-diagramm"></div>
+      </div>
       <div class="panel diagramm-panel">
         <h2>Watt bei Grundlagenpuls</h2>
         <p class="neben" id="fortschritt-text"></p>
         <p class="neben" id="fortschritt-leer">Noch keine Daten. Die Linie entsteht aus deinen Grundlagenfahrten.</p>
         <div class="diagramm-box" id="fortschritt-diagramm"></div>
+      </div>
       </div>
     </div>
   </section>

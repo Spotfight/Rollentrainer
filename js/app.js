@@ -16,7 +16,7 @@ import { Fahrt } from './ride.js';
 import { Workout } from './workout.js';
 import * as plan from './plan.js';
 import * as speicher from './speicher.js';
-import { werteAus, vergleichsfahrt } from './auswertung.js';
+import { kilometer, werteAus, vergleichsfahrt } from './auswertung.js';
 import { verlaufAnzeigen, detailAnzeigen, vergleichAnzeigen, detailLoeschen, vergleichsSatz } from './ui/verlauf.js';
 import { Rampentest } from './ramptest.js';
 import { pulsZonen, leistungsZonen, grundlageAus } from './zones.js';
@@ -28,7 +28,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '6.2';
+const VERSION = '6.3';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
@@ -351,8 +351,15 @@ document.querySelectorAll('[data-trenne]').forEach((k) =>
 
 // ---------- Rampentest ----------
 /** Startseite: nächste Einheit und höchstens ein Hinweis (Ruhetag oder Rampentest). */
+/** Gesamtkilometer auf dem Knopf "Verlauf". */
+async function kilometerStand() {
+  const { gesamt } = kilometer(await speicher.alleFahrten().catch(() => []));
+  $('km-stand').textContent = `${gesamt.toLocaleString('de-DE', { maximumFractionDigits: gesamt < 100 ? 1 : 0 })} km`;
+}
+
 function startAnzeigen() {
   unterbrocheneSuchen();
+  kilometerStand();
   $('erfolge-stand').textContent = `Level ${einstellungen.lies('levelMax')}`;
   const n = plan.naechsteEinheit(einstellungen.lies('planErledigt'), einstellungen.wochenSeitTest());
   $('naechste-woche').textContent = `Nächste Einheit · Woche ${n.woche + 1}`;

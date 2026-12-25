@@ -1,4 +1,4 @@
-// Schlichtes Liniendiagramm als SVG, mit Fadenkreuz und Werten beim Antippen.
+// Schlichte Linien- und Balkendiagramme als SVG, mit Werten beim Antippen.
 
 const NS = 'http://www.w3.org/2000/svg';
 const RAND = { links: 36, rechts: 12, oben: 8, unten: 20 };
@@ -97,4 +97,50 @@ export function linienDiagramm(box, { reihen, einheit, xText, xMarken, mitPunkte
     info.hidden = false;
     info.style.left = `${Math.min(B - info.offsetWidth - 4, Math.max(4, x(treffer) + (x(treffer) > B / 2 ? -info.offsetWidth - 10 : 10)))}px`;
   }
+}
+
+/** Balken: [{ kurz, lang, wert }]. Der letzte und der höchste Balken tragen ihren Wert. */
+export function balkenDiagramm(box, { balken, einheit, name }) {
+  box.replaceChildren();
+  const B = box.clientWidth;
+  const H = box.clientHeight;
+  if (!B || !H) return;
+  const zahl = (v) => v.toLocaleString('de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 });
+  const oben = 20; // Platz für die Werte über den Balken
+  const hoechster = Math.max(...balken.map((b) => b.wert));
+  const spalte = B / balken.length;
+  const breite = Math.min(34, spalte - 4);
+  const boden = H - RAND.unten;
+
+  const svg = el('svg', { width: B, height: H, class: 'diagramm', role: 'img' }, box);
+  svg.setAttribute('aria-label', `${name}: ${balken.map((b) => `${b.lang} ${zahl(b.wert)} ${einheit}`).join(', ')}`);
+  el('line', { x1: 0, x2: B, y1: boden, y2: boden, class: 'gitter' }, svg);
+  const info = document.createElement('div');
+  info.className = 'diagramm-info';
+  info.hidden = true;
+  box.appendChild(info);
+
+  balken.forEach((b, i) => {
+    const mitte = spalte * (i + 0.5);
+    const h = hoechster ? (b.wert / hoechster) * (boden - oben) : 0;
+    if (h > 0) {
+      const r = Math.min(4, h, breite / 2);
+      const [l, y, w] = [mitte - breite / 2, boden - Math.max(h, 2), breite];
+      el('path', { d: `M${l} ${boden}V${y + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${boden}Z`, class: 'balken' }, svg);
+      if (i === balken.length - 1 || b.wert === hoechster) {
+        el('text', { x: mitte, y: y - 5, 'text-anchor': 'middle', class: 'wert' }, svg).textContent = zahl(b.wert);
+      }
+    }
+    el('text', { x: mitte, y: H - 4, 'text-anchor': 'middle' }, svg).textContent = b.kurz;
+    // Ganze Spalte antippbar, nicht nur der Balken
+    const flaeche = el('rect', { x: spalte * i, y: 0, width: spalte, height: H, fill: 'transparent' }, svg);
+    const zeige = () => {
+      info.textContent = `${b.lang}: ${zahl(b.wert)} ${einheit}`;
+      info.hidden = false;
+      info.style.left = `${Math.min(B - info.offsetWidth - 2, Math.max(2, mitte - info.offsetWidth / 2))}px`;
+    };
+    flaeche.addEventListener('pointerenter', zeige);
+    flaeche.addEventListener('pointerdown', zeige);
+  });
+  svg.addEventListener('pointerleave', () => { info.hidden = true; });
 }

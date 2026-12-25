@@ -63,6 +63,29 @@ export function wattBeiPuls(fahrt, von, bis) {
   return sek >= GRUNDLAGE_MIN_SEK ? watt / sek : null;
 }
 
+/**
+ * Gefahrene Kilometer: gesamt, Jahr, Monat, Woche (ab Montag) und die letzten 12 Monate.
+ * Nur echte Fahrten; gerechnet wird mit der Ortszeit.
+ */
+export function kilometer(fahrten, jetzt = new Date()) {
+  const echte = fahrten.filter((f) => !f.demo).map((f) => ({ zeit: new Date(f.datum), km: f.strecke / 1000, dauer: f.dauer }));
+  const [j, m, t] = [jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate()];
+  const seit = (von, bis = new Date(j + 1, 0, 1)) =>
+    echte.filter((f) => f.zeit >= von && f.zeit < bis).reduce((s, f) => s + f.km, 0);
+  return {
+    fahrten: echte.length,
+    dauer: echte.reduce((s, f) => s + f.dauer, 0),
+    gesamt: echte.reduce((s, f) => s + f.km, 0),
+    jahr: seit(new Date(j, 0, 1)),
+    monat: seit(new Date(j, m, 1)),
+    woche: seit(new Date(j, m, t - ((jetzt.getDay() + 6) % 7))),
+    monate: Array.from({ length: 12 }, (_, i) => {
+      const von = new Date(j, m - 11 + i, 1);
+      return { von, km: seit(von, new Date(j, m - 10 + i, 1)) };
+    }),
+  };
+}
+
 /** Passende frühere Fahrt: gleiche Einheit, sonst gleiche Art. Demo und echt nie gemischt. */
 export function vergleichsfahrt(fahrt, alle) {
   const frueher = alle
