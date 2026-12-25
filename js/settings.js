@@ -1,6 +1,7 @@
 // Einstellungen und Profil, gespeichert im localStorage des Browsers.
 // Alles bleibt auf diesem Gerät.
 
+// Alter Name der App: nicht ändern, sonst sind die Einstellungen weg.
 const SCHLUESSEL = 'rollentrainer.einstellungen.v1';
 
 // Startwerte vor dem ersten Rampentest.

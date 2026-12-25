@@ -8,6 +8,7 @@ let db = null;
 
 function oeffne() {
   db ??= new Promise((ok, fehler) => {
+    // Alter Name der App: nicht ändern, sonst sind die Fahrten weg.
     const a = indexedDB.open('rollentrainer', 1);
     a.onupgradeneeded = () => {
       a.result.createObjectStore('fahrten', { keyPath: 'id', autoIncrement: true });

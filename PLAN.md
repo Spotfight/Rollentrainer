@@ -1,4 +1,4 @@
-# Rollentrainer – Plan
+# Wattly – Plan
 
 Persönliche Web-App für das Indoor-Training auf dem Wahoo Kickr Core mit Polar H10.
 Nur für mich, Daten bleiben auf dem Gerät.

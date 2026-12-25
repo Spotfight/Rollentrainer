@@ -1,4 +1,4 @@
-# Rollentrainer
+# Wattly
 
 Persönliche Web-App fürs Indoor-Training mit Wahoo Kickr Core und Polar H10.
 Läuft in Chrome (Android und PC), installierbar als App, Daten bleiben auf dem Gerät.

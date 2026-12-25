@@ -28,7 +28,7 @@ const $ = (id) => document.getElementById(id);
 
 // Versionsnummer: bei jeder Änderung erhöhen. Steht klein neben dem Titel,
 // so sieht man am Handy, ob die neueste Version geladen ist.
-const VERSION = '6.3';
+const VERSION = '6.4';
 $('version').textContent = `v${VERSION}`;
 
 // ---------- Hintergrund ----------
